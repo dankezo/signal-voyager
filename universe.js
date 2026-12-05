@@ -9,7 +9,9 @@ in vec2 uv;out vec4 frag;
 uniform vec2 resolution;
 uniform float seconds,distance,drive,pulse,beatAge,phraseAge,strike,arc,energy,mid,treble,variantKey,originKey,transition;
 float variant;
-uniform int sector,originSector,tier;
+uniform int tier,alternateView;
+uniform vec2 portalCenter;
+uniform float portalAmount;
 uniform vec3 accent;
 const float PI=3.14159265359;
 mat2 spin(float a){float c=cos(a),s=sin(a);return mat2(c,s,-s,c);}
@@ -139,14 +141,22 @@ vec3 orbit(vec2 p){
 }
 ${root.VoyagerDimensions?.glsl || ''}
 ${root.VoyagerAnomaly?.glsl || ''}
-vec3 worldRender(int scene,vec2 p,vec3 ray){
-  if(scene==0)return crystal(p,ray);
-  if(scene==1)return nebula(p,ray);
-  if(scene==2)return orbit(p);
-  if(scene==3)return mirrorRift(p,ray);
-  if(scene==4)return gravityWell(p,ray);
-  if(scene==5)return fractalGate(p,ray);
-  return phaseGarden(p,ray);
+vec3 worldRender(vec2 p,vec3 ray){
+  #if VOYAGER_WORLD == 0
+    return crystal(p,ray);
+  #elif VOYAGER_WORLD == 1
+    return nebula(p,ray);
+  #elif VOYAGER_WORLD == 2
+    return orbit(p);
+  #elif VOYAGER_WORLD == 3
+    return mirrorRift(p,ray);
+  #elif VOYAGER_WORLD == 4
+    return gravityWell(p,ray);
+  #elif VOYAGER_WORLD == 5
+    return fractalGate(p,ray);
+  #else
+    return phaseGarden(p,ray);
+  #endif
 }
 void main(){
   variant=variantKey;
@@ -154,55 +164,85 @@ void main(){
   vec2 o=p;
   p=spin(sin(seconds*.128)*.047+sin(seconds*.19)*arc*.018)*p;
   float ringTravel=beatAge*1.19;
-  vec2 wakePivot=vec2(-.08,.11);
-  vec2 wake=p-wakePivot;
-  float wakeRadius=length(wake);
-  float impulse=exp(-pow((wakeRadius-ringTravel)*11.,2.))*exp(-beatAge*2.75)*pulse;
+  vec2 wake=p-vec2(-.08,.11);
+  float impulse=exp(-pow((length(wake)-ringTravel)*11.,2.))*exp(-beatAge*2.75)*pulse;
   p+=normalize(wake+vec2(.0001))*impulse*(tier==0?.037:.074);
-  vec3 ray=normalize(vec3(p.x+.055*sin(seconds*.16),p.y+.031,1.51));
-  int scene=sector;
-  float boundary=0.;
-  if(transition<.998){
-    float edge=transition*2.28-.43;
-    float w=length(o*.70)+.19*noise3(vec3(p*2.,.45+variant))-.11*p.y;
-    w+=.05*sin(6.*atan(p.y,p.x)+transition*2.3);
-    if(w>edge){scene=originSector;variant=originKey;}
-    boundary=exp(-abs(w-edge)*27.)*.24*sin(transition*PI);
+  if(alternateView!=0){
+    p=spin(.09+portalAmount*.17)*(p-portalCenter)*(1.16+.21*arc)+portalCenter*.43;
   }
-  vec3 color=worldRender(scene,p,ray);
-  // A strong beat group opens a finite rift, with an alternate world rendered only
-  // behind its aperture. Bending influence travels locally, never a full-screen flash.
-  if(transition>.93&&phraseAge>.075&&phraseAge<2.21&&strike>.48){
-    float progress=smoothstep(.07,.32,phraseAge)*(1.-smoothstep(1.01,2.20,phraseAge));
-    vec2 door=vec2(.17*cos(variant*.7),.20+.11*sin(seconds*.087));
-    vec2 dp=p-door;
-    float d=anomalyContour(dp,.04+progress*(.46+.21*strike),seconds*.28);
-    float a=atan(dp.y,dp.x);
-    float fringe=progress*exp(-abs(d)*40.)*(.55+.45*pow(.5+.5*cos(a*17.+seconds*1.7),2.));
-    if(d<.013&&progress>.035){
-      float primaryKey=variant;
-      int next=(sector+3+int(mod(variant,3.)))%7;
-      variant=primaryKey+91.;
-      vec2 aperture=spin(.09+progress*.17)*dp*(1.16+.21*arc)+door*.43;
-      vec3 otherRay=normalize(vec3(aperture.x,aperture.y+.03,1.58));
-      vec3 inside=worldRender(next,aperture,otherRay);
-      color=mix(color,inside*(.76+.13*progress),1.-smoothstep(-.013,.013,d));
-      variant=primaryKey;
-    }
-    vec3 spectral=sgPrism(.27*sin(a*1.7+seconds*.38)+.25);
-    color+=spectral*fringe*(.29+.22*strike);
-    color+=accent*progress*exp(-abs(d-.067)*19.)*.091;
-  }
+  vec3 ray=normalize(vec3(p.x+.055*sin(seconds*.16),p.y+.031,alternateView==0?1.51:1.58));
+  vec3 color=worldRender(p,ray);
   color+=mix(vec3(.31,.62,.88),accent,.52)*impulse*.16;
   float angle=atan(p.y,p.x),radius=length(p),cell=angle*127.;
   float lane=h2(vec2(floor(cell),variant));
   float dart=fract(radius*(.29+lane*.26)-distance*(.025+.022*lane)+lane);
   float line=smoothstep(.85,.985,1.-abs(fract(cell)-.5)*2.)*smoothstep(.90,.95,dart)*(1.-smoothstep(.96,.999,dart));
   color+=accent*line*pow(lane,5.)*smoothstep(.34,1.5,radius)*(.17+.22*treble);
-  color+=accent*boundary;
+  
   color*=1.-.43*smoothstep(.53,1.33,length(o*vec2(.73,.95)));
   color+=vec3(h(vec3(gl_FragCoord.xy,variant))-.49)*.006;
   frag=vec4(pow(tonemap(max(color,0.)),vec3(.4545)),1.);
 }`;
-root.VoyagerUniverse={vertex,fragment};
+const fragmentFor=id=>fragment.replace('#version 300 es','#version 300 es\n#define VOYAGER_WORLD '+id);
+const composite=`#version 300 es
+precision highp float;
+in vec2 uv;out vec4 frag;
+uniform sampler2D frameImage,alternateImage;
+uniform vec2 aspectScale,door;
+uniform vec3 edgeColor;
+uniform float stage,age,key,weight,strike,flow,thrust,detail,flightFx;
+uniform vec2 texel;
+uniform int blendMode;
+float hash(vec2 x){return fract(sin(dot(x,vec2(127.1,311.7)))*43758.5453123);}
+float noise(vec2 x){vec2 i=floor(x),f=fract(x);f=f*f*(3.-2.*f);
+return mix(mix(hash(i),hash(i+vec2(1.,0.)),f.x),mix(hash(i+vec2(0.,1.)),hash(i+1.),f.x),f.y);}
+vec3 prism(float t){return .47+.46*cos(6.2831853*(vec3(.01,.20,.45)+t));}
+float streaks(vec2 p,float mult,float id,float hard){
+ vec2 v=p-vec2(.025,.10);float a=atan(v.y,v.x), r=length(v);
+ float k=a*mult;float lane=floor(k);
+ float key=hash(vec2(lane,id));
+ float radius=length(aspectScale);
+ float step=fract(.20*key+flow*(.011+.017*key)+hash(vec2(lane,17.+id)));
+ float zr=mix(.10,1.47,step*step*step);
+ float near=smoothstep(.10,.29,zr)*(1.-smoothstep(1.18,radius*1.12,zr));
+ float width=mix(.050,.16,key);
+ float thick=exp(-pow((fract(k)-.50-width*(key-.5))/width,2.));
+ float tail=(.052+.21*thrust)*(zr*.76+.22)*mix(.56,1.25,key)*hard;
+ float f=zr-r;
+ float core=smoothstep(-.013,.005,f)*(1.-smoothstep(.008,tail,f));
+ return core*near*thick*pow(key,2.8);
+}
+void main(){
+ vec3 c=texture(frameImage,uv).rgb;
+ if(detail>.1){
+   vec3 edges=.5*(texture(frameImage,uv+texel*.7).rgb+texture(frameImage,uv-texel*.7).rgb);
+   c+=clamp(c-edges,vec3(-.11),vec3(.13))*.52;
+ }
+ vec2 p=(uv*2.-1.)*aspectScale;
+ if(blendMode==1){
+   float w=length(p*.70)+.19*noise(p*2.+key*.071)-.11*p.y;
+   w+=.05*sin(6.*atan(p.y,p.x)+stage*2.3);
+   float edge=stage*2.28-.43;
+   float slice=smoothstep(-.045,.045,w-edge);
+   if(slice>.002)c=mix(c,texture(alternateImage,uv).rgb,slice);
+   c+=edgeColor*exp(-abs(w-edge)*27.)*.19*sin(stage*3.14159);
+ }else if(blendMode==2){
+   vec2 q=p-door;float a=atan(q.y,q.x);
+   float wrinkle=.058*cos(5.*a+age*.28)+.027*sin(11.*a-age*.476)+.015*cos(23.*a+age*.151);
+   float d=length(q*vec2(.93,1.17))-(.04+weight*(.46+.21*strike))*(1.+wrinkle);
+   if(d<.014)c=mix(c,texture(alternateImage,uv).rgb*(.87+.11*weight),1.-smoothstep(-.014,.014,d));
+   float fringe=weight*exp(-abs(d)*40.)*(.55+.45*pow(.5+.5*cos(a*17.+age*1.7),2.));
+   c+=prism(.27*sin(a*1.7+age*.38)+.25)*fringe*(.22+.19*strike);
+   c+=edgeColor*weight*exp(-abs(d-.067)*19.)*.079;
+   float cut=exp(-abs(d)*91.)*weight*(.49+.40*pow(.5+.5*sin(a*21.+age*.73),6.));
+   c+=mix(vec3(.48,.37,.27),edgeColor,.57)*cut*.32;
+ }
+ if(flightFx>.001){
+   float mot=streaks(p,65.,5.3,1.)*.40+streaks(p*vec2(.92,1.13),47.,10.1,.58)*.36;
+   mot*=flightFx*(.77+.49*thrust);
+   c+=mix(vec3(.53,.73,.92),edgeColor,.42)*mot;
+ }
+ frag=vec4(clamp(c,0.,1.),1.);
+}`;
+root.VoyagerUniverse={vertex,fragmentFor,composite};
 })(window);

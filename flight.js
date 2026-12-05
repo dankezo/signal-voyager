@@ -8,7 +8,7 @@
   const order=['crystal','nebula','orbit','rift','well','gate','garden'];
   class Flight {
     constructor(){
-      this.t=0;this.distance=0;this.phase=0;this.warp=1;this.pulse=0;this.downbeat=-99;this.strike=0;this.arc=.0;
+      this.t=0;this.distance=0;this.phase=0;this.warp=1.26;this.pulse=0;this.downbeat=-99;this.strike=0;this.arc=.0;
       this.bass=0;this.driveBass=0;this.mid=0;this.high=0;this.energy=0;
       this.floor=.016;this.env=.0;this.previous=null;this.fluxMean=.01;this.deviation=.012;
       this.beats=0;this.lastBeat=-99;this.periods=[];this.bpm=0;
@@ -89,9 +89,9 @@
       const reduced=!!settings.reduced, inspect=!!settings.inspect;
       this.driveBass=smooth(this.driveBass,this.bass,dt,.44);
       this.arc=smooth(this.arc,.55*this.mid+.35*this.energy+.10*this.high,dt,.62);
-      const speedTarget=1 + this.driveBass*.72+this.energy*.46+this.pulse*(reduced?.08:.35);
+      const speedTarget=1.26 + this.driveBass*.91+this.energy*.71+this.pulse*(reduced?.10:.53);
       this.warp=smooth(this.warp,speedTarget,dt,speedTarget>this.warp?.34:.84);
-      this.distance+=dt*this.warp*(reduced?1.11:2.78)*(inspect?.16:1);
+      this.distance+=dt*this.warp*(reduced?1.11:4.10)*(inspect?.16:1);
       this.phase+=dt*(.48+.44*this.mid)*this.warp;
       return this;
     }
@@ -123,9 +123,9 @@
       const blend=clamp(spring(this.modes,this.inspect?1:0,dt,.46));
       if(this.inspect&&!(opt.dragging||opt.reduced)) this.orbit+=dt*.32;
       const motion=opt.reduced?.24:1, travel=f.distance||0;
-      const bearing=Math.sin(travel*.075)*(.46+.45*(f.arc||0))+Math.sin(travel*.127-1.1)*.12;
+      const bearing=Math.sin(travel*.046)*(.31+.28*(f.arc||0))+Math.sin(travel*.112-1.1)*.09;
       const side=spring(this.side,bearing*motion,dt,.52);
-      const rise=spring(this.rise,Math.sin(travel*.097+.4)*(.17+.15*(f.arc||0))*motion,dt,.49);
+      const rise=spring(this.rise,Math.sin(travel*.066+.4)*(.11+.10*(f.arc||0))*motion,dt,.49);
       const inertia=spring(this.inertia,(f.warp-1)*.25,dt,.52);
       const desired=this.inspect?this.orbit+(opt.turn||0):.10+side*.11;
       const near=Math.atan2(Math.sin(desired-this.az.value),Math.cos(desired-this.az.value));

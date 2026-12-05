@@ -6,7 +6,7 @@ Signal Voyager has three independent clocks: audio arrives whenever a source has
 | --- | --- |
 | audio.js | Local file and synthesized playback, or a host-provided stereo spectrum. Supplies a normalized spectrum and source metadata. |
 | flight.js | Detects bass-weighted positive spectral flux against a running floor. Holds a refractory interval between onsets. Uses fast transients for engine response, slower envelopes for motion and scene timing. |
-| renderer.js | Moves the view with a critically damped spring. Draws a lower-resolution scenic pass and composites the crisp mesh and additive exhaust on top. |
+| renderer.js | Moves the view with a critically damped spring. Compiles a separate GPU program for each sector, lazily. Draws low-resolution world, optional portal world, and a separate composite; then renders the crisp mesh and emissive exhaust ribbons. |
 | ship.js | Lofted sections, plate extrusions, engine rings, canopy and fins. Generates positions, normals, material parameters and engine anchors without loading a mesh. |
 | universe.js / dimensions.js / anomaly.js | Separate scene equations for crystalline solid geometry, cloud density, a ringed planet, mirror reflections, gravitational lensing, and nested gates and a parallel stack of folded caustic planes. |
 | native/ | Windows host. Locally packaged assets render inside its WebView2 window, separate from browser or Wallpaper Engine distribution. |

@@ -7,7 +7,7 @@ const vals={
  VERTEX_SHADER:35633,FRAGMENT_SHADER:35632,COMPILE_STATUS:35713,LINK_STATUS:35714,ACTIVE_UNIFORMS:35718,
  ARRAY_BUFFER:34962,FLOAT:5126,TEXTURE_2D:3553,TEXTURE_MIN_FILTER:10241,TEXTURE_MAG_FILTER:10240,LINEAR:9729,TEXTURE_WRAP_S:10242,TEXTURE_WRAP_T:10243,CLAMP_TO_EDGE:33071,
  FRAMEBUFFER:36160,COLOR_ATTACHMENT0:36064,STATIC_DRAW:35044,DYNAMIC_DRAW:35048,RGBA8:32856,RGBA:6408,UNSIGNED_BYTE:5121,DEPTH_TEST:2929,BLEND:3042,TRIANGLES:4,
- TEXTURE0:33984,DEPTH_BUFFER_BIT:256,SRC_ALPHA:770,ONE:1,POINTS:0
+ TEXTURE1:33985,TEXTURE0:33984,DEPTH_BUFFER_BIT:256,SRC_ALPHA:770,ONE:1,POINTS:0
 };
 let pending,log=[],frames=[],events=[],cb={},id=0,tick=0;
 const wrap = obj=>{
@@ -20,6 +20,7 @@ const source=new Map(), programs=new Map();
 const gl=new Proxy(vals,{get(o,k){
  if(k in o)return o[k];
  return (...args)=>{
+   if(k==='getExtension')return {COMPLETION_STATUS_KHR:37297};
    if(k==='getShaderParameter')return true;
    if(k==='getProgramParameter')return args[1]===o.ACTIVE_UNIFORMS?programs.get(args[0].__id).uniforms.length:true;
    if(k==='getActiveUniform')return {name:programs.get(args[0].__id).uniforms[args[1]]};
@@ -59,8 +60,9 @@ for(let i=0;i<=(movie?599:251);i++){
  if(movie&&i===464)cb['voyager:settings']({detail:{scene:'garden'}});
  pending(i*1000/(movie?movieFPS:60));
  if(movie||[0,1,251].includes(i))frames.push(log);
+ else frames.push(log.filter(([k])=>/^(create|shaderSource|compileShader|attachShader|linkProgram|deleteShader|getUniformLocation|texImage2D|bindTexture|activeTexture)$/.test(k)||k.startsWith('create')));
 }
 if(!window.Voyager?.rendered)throw Error('Renderer not active');
-console.log(JSON.stringify({init,frames:movie?frames:[...frames[0],...frames[1],...frames[2]],movie:movie,movieFPS,
+console.log(JSON.stringify({init,frames:movie?frames:frames.flat(),movie:movie,movieFPS,
  meta:{mode,inspect,events:events.slice(-3),...window.Voyager}}));
 
