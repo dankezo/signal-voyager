@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.1.4 - Blackglass
+
+- Procedural near-black field, layered auroral ribbons, and tinted cut glass with cyan, orchid and restrained amber.
+- Eased expansion, fold, optical zoom, rotational arcs and a one-way diagonal sweep. Beat changes no longer drive the camera or ship sway.
+- Add a Gesture strength control and preserve measured pitch/chroma-driven reweaving in the continuous field.
+
 ## 0.1.3 - Prism Continuum
 
 - Remove the fixed route and all preselected worlds. Use one continuously generated kaleidoscope with depth-staggered reweaving.

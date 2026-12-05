@@ -10,92 +10,147 @@ uniform vec2 resolution;
 uniform vec3 accent;
 uniform float seconds,distance,kick,beatAge,motionBass,motionMid,motionSpark,treble,variation,pitch,contour,morph;
 uniform vec4 oldA,newA,oldB,newB;
+uniform vec4 gesture; // bloom, fold, spin radians, signed zoom
+uniform float diagonal,splitPhase;
 uniform int tier;
 const float PI=3.14159265358979;
 float hash(vec3 h){ h=fract(h*.1031); h+=dot(h,h.yzx+33.33);return fract((h.x+h.y)*h.z); }
 mat2 rot(float a){float c=cos(a),s=sin(a);return mat2(c,s,-s,c);}
-vec3 tint(float h){return .52+.47*cos(6.2831853*(h+vec3(.07,.38,.67)));}
-float shape(vec2 p){p=abs(p);return max(max(p.x,p.y),.72*(p.x+p.y));}
-float bloom(float x,float s){return exp(-abs(x)*s);}
+float lineAt(float x,float d){return exp2(-abs(x)*d);}
+float glassPoly(vec2 q,vec2 size,float chip){
+ q=abs(q)/size;
+ return 1.-max(max(q.x,q.y),dot(q,vec2(.55, .55+chip*.46)));
+}
+float roof(vec2 q){
+ return 1.-max(abs(q.y),max(abs(q.x)+.43*q.y,abs(q.x)*.74-.62*q.y));
+}
+vec3 blackglassInk(float deck, float bias){
+ vec3 ocean=mix(vec3(.0015,.11,.24),vec3(.015,.76,.88),bias);
+ vec3 iris=mix(vec3(.065,.004,.18),vec3(.61,.036,.67),bias);
+ vec3 resin=mix(vec3(.20,.021,.002),vec3(1.,.42,.045),bias);
+ return deck<.5?ocean:(deck<1.5?iris:resin);
+}
+float inkDeck(float seed,float seedB){
+ float roll=fract(seed*.89+seedB*.36+variation*.49);
+ return roll<.44?0.:(roll<.83?1.:2.);
+}
+// Broad parallax ribbons and narrow striations share a phase but not a palette.
+vec3 blackglassSky(vec2 p,float z,float angle,float bloomGesture){
+ vec2 q=rot(-.52)*p;
+ float drift=z*.006+seconds*.041;
+ float curl=.13*sin(q.x*3.1+drift)+.05*sin(q.x*8.2-drift*.8);
+ float upper=q.y-.39-curl;
+ float lower=(rot(.31)*p).y+.49+.11*sin(q.x*3.4+drift*.8)-.06*cos(q.x*8.4+drift*.6);
+ float cyan=lineAt(upper,8.)*(.23+.77*smoothstep(-.56,1.45,q.x));
+ float pink=lineAt(lower,7.)*(.22+.78*smoothstep(.0,1.45,-q.x));
+ float weave=.60+.40*cos(q.x*11.4+upper*45.+drift*1.8);
+ float strands=lineAt(upper+.12*sin(q.x*1.7+drift*.53),29.)*(.32+.68*weave*weave);
+ float violet=lineAt(lower-.085*cos(q.x*4.2+drift),28.)*(.48+.52*cos(q.x*15.1-lower*18.)*cos(q.x*15.1-lower*18.));
+ float radius=length(p);
+ float vanishing=exp2(-radius*5.4);
+ float curtain=.5+.5*sin(4.*angle+drift*.9+radius*11.);
+ vec3 c=vec3(.000055,.000072,.00022);
+ c+=vec3(.002,.113,.18)*(cyan*.23+strands*.094)*(1.+bloomGesture*.39);
+ c+=vec3(.12,.004,.175)*(pink*.18+violet*.079);
+ c+=vec3(.007,.026,.093)*vanishing*(.17+.14*curtain);
+ vec2 dust=(rot(.17)*p)*vec2(47.,34.)+vec2(0.,.10*z);
+ vec2 id=floor(dust),fr=fract(dust)-.5;
+ float seed=hash(vec3(id,4.1));
+ float grain=(1.-smoothstep(.004,.09,length(fr+vec2(.12,.13)*sin(seed*16.))))*step(.957,seed);
+ c+=grain*mix(vec3(.009,.060,.10),vec3(.10,.009,.06),step(.4,fract(seed*75.)))*(.25+.75*max(pink,cyan));
+ return c;
+}
 void main(){
  vec2 p=(uv*2.-1.)*vec2(resolution.x/resolution.y,1.);
- vec3 ray=normalize(vec3(p*vec2(.85,1.)+vec2(.014*sin(seconds*.13),.036),1.12));
- float a=atan(ray.y,ray.x);
+ float zoom=clamp(gesture.w,-.30,.40), bend=clamp(gesture.y,0.,1.);
+ float radiant=clamp(gesture.x,0.,1.);
+ vec2 cam=p*vec2(.87,1.)/(1.+zoom);
+ vec3 ray=normalize(vec3(cam+vec2(.023*sin(seconds*.11),.031),1.18));
+ float angle=atan(ray.y,ray.x);
  float z=mod(distance,16384.);
  float cell=floor(z/9.25);
- float radius=length(p);
- float cameraHue=.57+.18*variation;
- vec3 backdrop=vec3(.003,.004,.016)+tint(cameraHue+a*.018)*(.014+.031*exp(-radius*2.4));
+ vec3 sky=blackglassSky(p,z,angle,radiant);
  vec3 glass=vec3(0.);float trans=1.;
- // Plane positions are immutable in the one world. One evidence field reweaves them.
- for(int j=0;j<11;j++){
+ float diagLine=dot(p,vec2(.50,-.80));
+ float diagonalFront=mix(-.85,.91,splitPhase);
+ float splitStrength=diagonal*lineAt(diagLine-diagonalFront,4.8);
+ // Nine analytic slices on low tier; individual surfaces have two faces and a visible sidewall.
+ for(int j=0;j<10;j++){
    if(tier==0&&j>=9)break;
    float i=cell+float(j), hz=hash(vec3(i,variation*13.1,3.19)), pd=i*9.25+8.35;
    float d=(pd-z)/ray.z;
-   if(d<1.0||d>103.||trans<.017)continue;
-   float r2=length(ray.xy*d), depth=clamp(d/92.,0.,1.);
-   float curl=.5+.5*sin(a*4.+d*.08+hz*6.28);
-   // A front reaches the inner facets, then outer facets, then deeper planes.
-   float lag=.45*depth+.17*curl+.13*smoothstep(2.,15.,r2);
-   float u=clamp((morph-lag)/.245,0.,1.);
-   float dissolve=4.*u*(1.-u);
-   float t=u*u*(3.-2.*u);
-   vec4 A=mix(oldA,newA,t),B=mix(oldB,newB,t);
-   float crest=(pd-z-(2.8+beatAge*41.))/6.;
-   float pressure=exp(-crest*crest)*exp(-beatAge*.78)*kick;
-   float twist=.096*i+(.22+.75*hz)*(A.x-.5)+motionMid*(hz-.50)*.31+contour*.115+dissolve*(hz-.5)*.53;
-   // Each plane uses two coupled reflection families, with a third micro lattice.
-   // The relative bias, convergence and facet face planes are functions of the tonal vector.
-   float steps=5.+floor(hz*4.);
-   float w=2.*PI/steps, idx=floor((a-twist)/w+.5);
-   vec2 v=rot(-twist-idx*w)*(ray.xy*d);
+   if(d<1.0||d>103.||trans<.021)continue;
+   vec2 rd=ray.xy*d;
+   float depth=clamp(d/95.,0.,1.), r=length(rd);
+   float curl=.5+.5*sin(angle*3.+d*.055+hz*6.28);
+   float lag=.43*depth+.17*curl+.105*smoothstep(2.,16.,r);
+   float t=smoothstep(lag,lag+.24,morph);
+   vec4 A=mix(oldA,newA,t), B=mix(oldB,newB,t);
+   float splitWave=splitStrength*lineAt(depth-(1.-splitPhase)*.88,4.8);
+   float twist=i*.109+(hz-.5)*.66+.34*(A.x-.5)+gesture.z*(.87-.56*depth);
+   float steps=hz<.26?4.:(hz<.76?5.:7.);
+   float w=2.*PI/steps;
+   float idx=floor((angle-twist)/w+.5);
+   vec2 v=rot(-twist-idx*w)*rd;
+   float flank=sign(v.y);
    v.y=abs(v.y);
-   float grow=1.+A.z*.61+motionBass*.38+pressure*.46;
-   v/=vec2(4.5,3.6)*grow;
-   float spinBias=.28*(2.*A.y-1.)+.13*clamp((pitch-62.)/28.,-1.,1.);
-   v=rot(spinBias+(hz-.5)*.22)*v;
-   float tile=hash(vec3(i,idx,2.+variation));
-   float sway=sin(v.x*(1.9+B.z)+hz*7.1)*(.07+.23*A.w);
-   v.y+=sway+dissolve*.17*sin(v.x*4.3+i*.63);
-   vec2 leaf=v-vec2(.91+.48*A.z,.33+.15*A.y);
-   leaf=rot(.21+.64*(B.x-.5))*leaf;
-   vec2 pane=abs(leaf)/vec2(.75+.49*A.w,.23+.23*B.z);
-   float bevel=1.-max(max(pane.x,pane.y),pane.x*(.58+B.y*.52)+pane.y*(.54+.52*B.y));
-   float cut=abs(sin(v.x*(4.4+B.z*3.)+v.y*(4.9+A.x*5.)+hz*3.2));
-   bevel-=smoothstep(.86,.99,cut)*(.10+.16*dissolve)*(1.-smoothstep(.05,.36,bevel));
-   vec2 fold=vec2(v.x*.73+v.y*.42,v.y*1.9-v.x*(.22+B.x*.35));
-   vec2 gv=fold*vec2(2.4,1.20)+vec2(hz,tile);
-   vec2 id=floor(gv), q=fract(gv)-.5;
-   float kind=hash(vec3(id,i+tile));
-   float med=(1.-shape(rot(.77+B.x*.48)*q/vec2(.24+.25*B.w,.15+.11*A.w)))*.43;
-   if(v.x<.43||v.x>4.6||v.y>1.35||kind<.28)med=-.5;
-   vec2 g2=fold*vec2(5.8+B.y*3.,5.4)+vec2(hz*8.,tile*3.);
-   float micro=hash(vec3(floor(g2),i+4.));
-   float chips=(1.-shape((fract(g2)-.5)/(.09+.14*micro)))*.17;
-   if(micro<.71||v.x<.27||v.x>4.8||v.y>1.19)chips=-.5;
-   float m=max(bevel,max(med,chips));
-   if(m<-.052)continue;
-   float aa=.021+.016*depth;
-   float mask=smoothstep(-aa,aa,m)*smoothstep(1.1,6.6,d);
-   vec2 facet=vec2(leaf.x+leaf.y*.61,leaf.y-leaf.x*.30)*vec2(3.8+B.z*3.5,5.0+A.x*2.);
-   vec2 frac=fract(facet);
-   float edge=min(min(frac.x,1.-frac.x),min(min(frac.y,1.-frac.y),abs(frac.x+frac.y-1.)));
-   float trace=1.-smoothstep(.018,.09,edge);
-   float stamp=hash(vec3(floor(facet),i*.11+step(1.,frac.x+frac.y)));
-   float highlight=bloom(m,.12+18.*(1.-B.w))*.13+.22*trace;
-   float hue=cameraHue+.61*(A.x-.50)+.34*(A.y-.50)+stamp*.16+tile*.11+.40*depth;
-   float glint=pow(max(0.,.50+.50*cos((leaf.x+leaf.y)*11.+hz*4.+seconds*.4+p.y*2.)),9.);
-   float crack=bloom(cut-.89,28.)*dissolve;
-   vec3 c=tint(hue)*(.08+.22*stamp+highlight+glint*.18);
-   c+=mix(accent,tint(hue+.26),.55)*(.32*pressure+.55*crack+.18*motionSpark+.11*treble)*(highlight+.25);
-   float alpha=mask*(.30+.39*(1.-depth));
-   if(med>bevel)c*=1.20; if(chips>med&&chips>bevel)c*=1.38;
-   glass+=trans*c*alpha*(.52+.48*exp(-depth*1.6));
-   trans*=1.-alpha*.78;
+   v/=vec2(4.85,3.82)*(1.+A.z*.42+bend*.17);
+   float sector=mod(idx,steps);
+   float seamFade=1.-smoothstep(.935,1.,abs((angle-twist)/w-idx)*2.);
+   float tile=hash(vec3(i,sector,2.7+variation));
+   float orient=mix(-.67,.68,tile)+radiant*.34*flank;
+   v.y+=.14*sin(v.x*1.42+hz*4.)+.17*bend*cos(v.x*1.63+hz*5.)+splitWave*flank*.48;
+   vec2 center=vec2(1.18+.79*tile+.29*A.z+(.43+.67*(1.-depth))*radiant-.32*bend,.50+.25*sin(hz*9.+sector)+.18*A.y+.25*radiant);
+   vec2 g=rot(orient+.28*(B.x-.5))* (v-center);
+   float drift=.10+.115*B.z;
+   vec2 sideshift=vec2(-drift,.10+tile*.10)*mix(.64,1.,1.-depth);
+   vec2 lng=vec2(.86+.72*hz,.29+.39*tile)*(1.+radiant*.32);
+   float family=step(.46,hz);
+   float front=mix(roof(g/lng),glassPoly(g,lng,B.y),family);
+   float back=mix(roof((g-sideshift)/lng),glassPoly(g-sideshift,lng,B.y),family);
+   float lip=max(front,back);
+   // Irregular small glass trapezoids between the primary blocks rather than repeat their silhouette.
+   vec2 shardUV=vec2(v.x*.90+v.y*.35,v.y*1.25-v.x*.18)*vec2(1.35,1.87)+vec2(hz,sector*.09);
+   vec2 shardId=floor(shardUV), shardQ=fract(shardUV)-.5;
+   float bit=hash(vec3(shardId,i+4.));
+   vec2 chipQ=rot(bit*5.4+tile)*shardQ;
+   float small=glassPoly(chipQ,vec2(.23+.14*bit,.065+.12*hz),.76)*.68;
+   if(bit<.31||v.x<.64||v.x>4.85||v.y>2.05)small=-.52;
+   vec2 spar=fract(shardUV*2.77+tile)-.5;
+   float pin=(.14-abs(spar.x)*1.4-abs(spar.y)*.74)*1.7;
+   if(bit<.56||v.x<.85||v.x>5.55||v.y>2.0)pin=-.52;
+   float form=max(lip,max(small,pin));
+   if(form<-.040)continue;
+   float aa=.017+.025*depth;
+   float opacity=smoothstep(-aa,aa,form)*smoothstep(1.1,6.9,d)*seamFade;
+   float face=smoothstep(-aa,aa,front);
+   float faceRim=lineAt(front,33.), backRim=lineAt(back,28.);
+   float edge=max(faceRim*.77,backRim*.57);
+   // Two triangular facet scales with a physically distinct tinted shadow side.
+   vec2 diamond=vec2(g.x+g.y*.65,g.y-g.x*.31)*vec2(2.75+B.z*1.15,3.5+A.x*2.);
+   vec2 tri=fract(diamond), gid=floor(diamond);
+   float facetID=hash(vec3(gid,900.+step(1.,tri.x+tri.y)+tile));
+   float riser=tri.x*.44+tri.y*.56;
+   float join=min(min(min(tri.x,1.-tri.x),min(tri.y,1.-tri.y)),abs(tri.x+tri.y-1.));
+   float seam=lineAt(join,36.);
+   float polish=pow(max(0.,cos(g.x*7.1-g.y*9.+hz*7.+seconds*.36)),10.);
+   float deck=inkDeck(tile,hz);
+   float warmEdge=step(.86,hash(vec3(i,sector,3.16)));
+   vec3 body=blackglassInk(deck,.24+.49*facetID);
+   vec3 glintInk=blackglassInk(mix(deck,2.,warmEdge),.84);
+   vec3 c=body*mix(.16+.25*backRim,.16+.39*facetID+.18*riser,face);
+   c+=glintInk*(edge*(.57+.26*radiant)+seam*face*.155+polish*face*.19);
+   if(small>lip)c=blackglassInk(inkDeck(bit+.24,tile),.56+.29*bit)*(.28+.36*lineAt(small,35.));
+   if(pin>max(lip,small))c=blackglassInk(deck,.90)*(.41+.24*radiant);
+   c+=mix(glintInk,accent,.13)*splitWave*(.10+.20*edge);
+   float alpha=opacity*(.47+.29*(1.-depth));
+   glass+=trans*c*alpha*(.70+.30*(1.-depth));
+   trans*=1.-alpha*.87;
  }
- vec3 c=glass+trans*backdrop;
- c+=tint(cameraHue+.23)*(.014+.025*motionSpark)*bloom(radius-.22,4.0);
- frag=vec4(pow(max(vec3(0.),1.-exp(-c*1.71)),vec3(.454545)),1.);
+ vec3 c=glass+trans*sky;
+ c+=vec3(.015,.089,.13)*splitStrength*lineAt(diagLine,.9)*.078;
+ c+=vec3(.020,.005,.039)*motionSpark*exp2(-length(p)*3.3)*.07;
+ frag=vec4(pow(max(vec3(0.),1.-exp(-c*1.36)),vec3(.49)),1.);
 }`;
 const composite=`#version 300 es
 precision highp float;

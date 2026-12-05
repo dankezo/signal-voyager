@@ -12,6 +12,7 @@ var incoming=read('settings',{});if(!incoming||typeof incoming!=='object')incomi
 var prefs={
  color:validColor(incoming.color)?incoming.color:'#84ffe0',
  variant:Math.round(number(incoming.variant,0,19,0)),
+ motionGain:number(incoming.motionGain,.08,1.35,1),
  morph:number(incoming.morph,.55,1.8,1),
  sensitivity:number(incoming.sensitivity,.35,2.2,1),
  quality:enumVal(incoming.quality,['auto','low','high'],'auto'),
@@ -32,9 +33,10 @@ var formatWeek=new Intl.DateTimeFormat(undefined,{weekday:'narrow'});
 function sync(){
  var rgb=[parseInt(prefs.color.slice(1,3),16),parseInt(prefs.color.slice(3,5),16),parseInt(prefs.color.slice(5,7),16)];
  state.accent=rgb.map(function(x){return x/255;});state.variant=prefs.variant;
- state.morph=prefs.morph;state.sensitivity=prefs.sensitivity;state.quality=prefs.quality;state.trails=prefs.trails;
+ state.motionGain=prefs.motionGain;state.morph=prefs.morph;state.sensitivity=prefs.sensitivity;state.quality=prefs.quality;state.trails=prefs.trails;
  document.documentElement.style.setProperty('--accent',prefs.color);
  document.documentElement.style.setProperty('--accent-rgb',rgb.join(','));
+ $('gesture-value').textContent=prefs.motionGain.toFixed(2)+'x';
  $('morph-value').textContent=prefs.morph.toFixed(2)+'x';
  $('variant-value').textContent=String(prefs.variant+1).padStart(2,'0');
  $('sensitivity-value').textContent=prefs.sensitivity.toFixed(2)+'×';
@@ -54,6 +56,7 @@ function bind(id,keyName,parser,event){
  else input.value=prefs[keyName];
  input.addEventListener(event||'change',function(){prefs[keyName]=parser(input);sync();});
 }
+bind('gesture-setting','motionGain',function(e){return number(e.valueAsNumber,.08,1.35,1);},'input');
 bind('morph-setting','morph',function(e){return number(e.valueAsNumber,.55,1.8,1);},'input');
 bind('accent-setting','color',function(e){return validColor(e.value)?e.value:prefs.color;},'input');
 bind('variant-setting','variant',function(e){return number(e.valueAsNumber,0,19,0);},'input');

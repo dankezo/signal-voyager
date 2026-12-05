@@ -88,3 +88,36 @@ test('Pitch evidence reweaves differently over an identical rhythmic bed',()=>{
  const synth={start:first.pitch,target:second.pitch,heldChanges:one.field.changes,movingChanges:two.field.changes,matchingOnsets:one.beats};
  console.log(JSON.stringify(synth));
 });
+test('A 120 BPM motif drives separate eased, bounded gestures rather than camera shake',()=>{
+ const {Choreography,ChaseCamera}=require('../flight.js');
+ const g=new Choreography(), calm=new ChaseCamera(), driven=new ChaseCamera();
+ let last=[0,0,0,0,0],largestFrameDelta=0;
+ let minZoom=1,maxZoom=-1,biggestTwist=0,biggestDiagonal=0,burstMax=0,foldMax=0;
+ for(let i=0;i<480;i++){
+  const t=i/120,hit=i%60===0;
+  g.update(1/120,{onset:hit,period:.5,strength:.85,harmony:t<1.95?1:2});
+  const values=[g.bloom,g.fold,g.spin,g.zoom,g.diagonal];
+  largestFrameDelta=Math.max(largestFrameDelta,...values.map((x,j)=>Math.abs(x-last[j])));last=values;
+  minZoom=Math.min(minZoom,g.zoom);maxZoom=Math.max(maxZoom,g.zoom);
+  biggestTwist=Math.max(biggestTwist,Math.abs(g.spin));biggestDiagonal=Math.max(biggestDiagonal,g.diagonal);
+  burstMax=Math.max(burstMax,g.bloom);foldMax=Math.max(foldMax,g.fold);
+  assert.deepEqual(driven.update({t,kick:hit?1:0,warp:2+g.zoom,arc:g.bloom,distance:20*t},1/120).eye,
+   calm.update({t,kick:0,warp:1,arc:0,distance:4*t},1/120).eye);
+ }
+ assert(g.accentCount>=2&&g.hitCount===8);
+ assert(minZoom<-.09&&maxZoom>.15&&biggestTwist>.21&&biggestDiagonal>.30);
+ assert(burstMax>.38&&foldMax>.38&&largestFrameDelta<.15);
+ console.log(JSON.stringify({minZoom,maxZoom,biggestTwist,biggestDiagonal,burstMax,foldMax,largestFrameDelta,cameraPulseDelta:0}));
+ for(let i=0;i<360;i++)g.update(1/120,{onset:false,harmony:2});
+ assert.deepEqual([g.bloom,g.fold,g.spin,g.zoom,g.diagonal],[0,0,0,0,0]);
+});
+test('Reduced motion lowers geometry travel without fabricating accents',()=>{
+ const {Choreography}=require('../flight.js'), normal=new Choreography(), reduced=new Choreography();
+ let maxA=0,maxB=0;
+ for(let i=0;i<180;i++){
+  const e={onset:i===0,period:.58,strength:1,harmony:0};
+  normal.update(1/60,e);reduced.update(1/60,e,{reduced:true});
+  maxA=Math.max(maxA,Math.abs(normal.spin));maxB=Math.max(maxB,Math.abs(reduced.spin));
+ }
+ assert.equal(reduced.accentCount,1);assert(maxB<maxA*.52);
+});

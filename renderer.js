@@ -210,15 +210,16 @@ void main(){
       gl.viewport(0,0,width,height);gl.disable(gl.DEPTH_TEST);gl.disable(gl.BLEND);
       gl.useProgram(sky.p);gl.bindVertexArray(blank);
       gl.uniform2f(sky.u.resolution,width,height);
-      const hf=f.field;
-      for(const [k,x] of Object.entries({seconds:f.t,distance:f.distance,kick:f.kick,
+      const hf=f.field,g=f.gesture;
+      for(const [k,x] of Object.entries({seconds:f.t,distance:f.distance,kick:g.drive,
         beatAge:Math.min(99,f.t-f.lastBeat),treble:f.layers.treble,motionBass:f.layers.bass,
         motionMid:f.layers.mid,motionSpark:f.layers.spark,variation:opts.key*.027,
-        pitch:hf.note,contour:hf.interval,morph:hf.progress})){
+        pitch:f.toneRegister,contour:0,morph:hf.progress,diagonal:g.diagonal,splitPhase:g.splitPhase})){
         if(sky.u[k]!=null)gl.uniform1f(sky.u[k],x);
       }
       for(const [k,x] of Object.entries({oldA:hf.from.slice(0,4),newA:hf.to.slice(0,4),oldB:hf.from.slice(4),newB:hf.to.slice(4)}))
         gl.uniform4fv(sky.u[k],x);
+      if(sky.u.gesture!=null)gl.uniform4f(sky.u.gesture,g.bloom,g.fold,g.spin,g.zoom);
       gl.uniform1i(sky.u.tier,opts.tier);
       gl.uniform3fv(sky.u.accent,opts.accent);
       gl.drawArrays(gl.TRIANGLES,0,3);
@@ -257,7 +258,7 @@ void main(){
       f.update(paused?0:rawDt,audio,settings);
       const aspect=w/h, accent=settings.accent||[.38,.85,.8], optVariant=Math.max(0,Math.min(999,Number(settings.variant??9)));
       if(optVariant!==variant)shipMesh(optVariant);
-      const thrust=Math.min(1,f.layers.kick*.95+f.pulse*.31+f.layers.bass*.44+f.energy*.16);
+      const thrust=Math.min(1,f.gesture.drive*1.15+f.gesture.bloom*.19+f.layers.bass*.37+f.energy*.16);
       let activeSky;
       try{activeSky=worldProgram();}
       catch(e){console.error(e);canvasError.hidden=false;canvasError.textContent='The GPU could not compile the continuum shader.';cancelAnimationFrame(raf);return;}
@@ -339,7 +340,7 @@ void main(){
           bins:audio.bins,bpm:f.bpm,title:audio.title||'',source:audio.kind||'',available:audio.available,
           quality:settings.quality,drawScale:scale,paused,inspect,ready:true});
       }
-      window.Voyager={rendered:true,rendererHealthy:true,gpuRecovery:losses,motion:{kick:f.layers.kick,bass:f.layers.bass,mid:f.layers.mid,treble:f.layers.treble,spark:f.layers.spark},triangles:m.triangles,parts:m.chunks,morph:f.field.progress,reconfigurations:f.field.changes,tone:f.field.detected,pitch:f.field.note,
+      window.Voyager={rendered:true,rendererHealthy:true,gpuRecovery:losses,motion:{kick:f.layers.kick,bass:f.layers.bass,mid:f.layers.mid,treble:f.layers.treble,spark:f.layers.spark},triangles:m.triangles,parts:m.chunks,gesture:[f.gesture.bloom,f.gesture.fold,f.gesture.spin,f.gesture.zoom,f.gesture.diagonal],accents:f.gesture.accentCount,morph:f.field.progress,reconfigurations:f.field.changes,tone:f.field.detected,pitch:f.field.note,
         seconds:f.t,distance:f.distance,beats:f.beats,drive:f.warp,thrust,scale,sceneResolution:[sw,sh],canvasResolution:[w,h],
         camera:eye,shipPosition:lastShipPos,inspect};
     }
