@@ -159,6 +159,72 @@ namespace SignalVoyager.Native
         }
     }
 
+    // Longer-window tonal evidence for the default output. Unlike the fast
+    // transient meter, this bank integrates ~170ms to separate adjacent notes.
+    internal sealed class TonalMeter
+    {
+        private const int Count = 2048, First = 43, Notes = 52;
+        private readonly double[] ring=new double[Count], window=new double[Count], scratch=new double[Count];
+        private readonly double[] coeff=new double[Notes], power=new double[Notes], chroma=new double[12];
+        private readonly int decimation;
+        private int next, warm, phase;
+        private double sum;
+        private long refresh;
+        private string current="null";
+        private readonly Stopwatch time=Stopwatch.StartNew();
+        internal TonalMeter(int rate)
+        {
+            decimation=Math.Max(1,(int)Math.Round(rate/12000.0));
+            double sampleRate=(double)rate/decimation;
+            for(int i=0;i<Count;i++)window[i]=.5-.5*Math.Cos(2*Math.PI*i/(Count-1));
+            for(int i=0;i<Notes;i++)coeff[i]=2*Math.Cos(2*Math.PI*440*Math.Pow(2,(i+First-69)/12.0)/sampleRate);
+        }
+        internal void Clear(){ next=warm=phase=0;sum=0;current="null";refresh=0; }
+        internal void Add(double x)
+        {
+            sum+=x;
+            if(++phase<decimation)return;
+            ring[next]=sum/decimation;
+            next=(next+1)&(Count-1);
+            sum=0;phase=0;if(warm<Count)warm++;
+        }
+        internal string Evidence()
+        {
+            var now=time.ElapsedMilliseconds;
+            if(warm<Count)return "null";
+            if(now<refresh)return current;
+            refresh=now+105;
+            for(int i=0;i<Count;i++)scratch[i]=ring[(next+i)&(Count-1)]*window[i];
+            double strongest=0;
+            for(int s=0;s<Notes;s++)
+            {
+                double a=0,b=0,c=coeff[s];
+                for(int i=0;i<Count;i++){double y=scratch[i]+c*a-b;b=a;a=y;}
+                power[s]=Math.Max(0,(a*a+b*b-c*a*b)*16/(Count*(double)Count));
+                strongest=Math.Max(strongest,power[s]);
+            }
+            if(strongest<.00000025)return current="null";
+            Array.Clear(chroma,0,12);
+            int best=0;
+            double total=0, max=0;
+            for(int s=0;s<Notes;s++)
+            {
+                double p=power[s];
+                if(p<strongest*.016||(s>0&&p<power[s-1])||(s+1<Notes&&p<power[s+1]))continue;
+                double weight=Math.Sqrt(p/strongest)*Math.Pow(2,-s/35.0);
+                chroma[(s+First)%12]+=weight;total+=weight;
+                if(weight>max){best=s;max=weight;}
+            }
+            if(total<=0)return current="null";
+            var j=new StringBuilder(140).Append("{\"pitch\":").Append(best+First).Append(",\"confidence\":");
+            N(j,Math.Min(1,Math.Max(0,(10*Math.Log10(strongest)+66)/29)));
+            j.Append(",\"chroma\":[");
+            for(int i=0;i<12;i++){if(i>0)j.Append(',');N(j,chroma[i]/total);}
+            return current=j.Append("]}").ToString();
+        }
+        private static void N(StringBuilder b,double v){ b.Append(v.ToString("0.0000",CultureInfo.InvariantCulture)); }
+    }
+
     internal sealed class BandMeter
     {
         private const int N=2048;
@@ -167,9 +233,10 @@ namespace SignalVoyager.Native
         private readonly int[] reverse=new int[N], lo=new int[64], hi=new int[64];
         private readonly double[] cos=new double[N/2], sin=new double[N/2];
         private readonly int rate;
+        private readonly TonalMeter tone;
         internal BandMeter(int sampleRate)
         {
-            rate=sampleRate;
+            rate=sampleRate;tone=new TonalMeter(rate);
             for(int i=0;i<N;i++){
                 window[i]=.5-.5*Math.Cos(2*Math.PI*i/(N-1));
                 int a=i,b=0;for(int bit=0;bit<11;bit++){b=(b<<1)|(a&1);a>>=1;}reverse[i]=b;
@@ -180,8 +247,8 @@ namespace SignalVoyager.Native
                 hi[i]=Math.Min(N/2,Math.Max(lo[i]+1,(int)Math.Ceiling(26*Math.Pow(260,(i+1)/64.0)*N/rate)));
             }
         }
-        internal void Append(double x){ring[next]=x;next=(next+1)&(N-1);}
-        internal void Clear(){Array.Clear(ring,0,N);next=0;}
+        internal void Append(double x){ring[next]=x;next=(next+1)&(N-1);tone.Add(x);}
+        internal void Clear(){Array.Clear(ring,0,N);next=0;tone.Clear();}
         internal string Json(bool recent)
         {
             if(!recent) return "{\"type\":\"voyager-system\",\"status\":\"listening\"}";
@@ -215,7 +282,7 @@ namespace SignalVoyager.Native
                 double db=10*Math.Log10(Math.Max(1e-12,peak));
                 Num(json,Math.Pow(Math.Max(0,Math.Min(1,(db+82)/74)),1.28));
             }
-            return json.Append("]}").ToString();
+            return json.Append("],\"tone\":").Append(tone.Evidence()).Append('}').ToString();
         }
         private static void Num(StringBuilder dst,double x)
         { dst.Append(Math.Min(1,x).ToString("0.0000",CultureInfo.InvariantCulture)); }

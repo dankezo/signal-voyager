@@ -122,26 +122,19 @@ void main(){
       return {p,u};
     }
     function program(v,f){return finishProgram(beginProgram(v,f));}
-    const skies=new Map(), pending=new Map(),failed=new Set();
-    function sectorProgram(id){
-      if(skies.has(id))return skies.get(id);
-      if(failed.has(id))return null;
-      try{
-        if(!pending.has(id)) pending.set(id,beginProgram(VoyagerUniverse.vertex,VoyagerUniverse.fragmentFor(id,true)));
-        const job=pending.get(id);
-        if(parallel&&!gl.getProgramParameter(job.p,parallel.COMPLETION_STATUS_KHR))return null;
-        const ready=finishProgram(job);pending.delete(id);skies.set(id,ready);return ready;
-      }catch(e){
-        pending.delete(id);failed.add(id);console.error('Signal Voyager sector '+id+':',e);
-        return null;
+    let sky=null, skyJob=null;
+    function worldProgram(){
+      if(!sky&&skyJob&&(!parallel||gl.getProgramParameter(skyJob.p,parallel.COMPLETION_STATUS_KHR))){
+        sky=finishProgram(skyJob);skyJob=null;
       }
+      return sky;
     }
     let ship,jet,plume,composite;
     try {
       ship=program(VEIL_V,VEIL_F);jet=program(JET_V,JET_F);plume=program(PLUME_V,PLUME_F);
       composite=program(VoyagerUniverse.vertex,VoyagerUniverse.composite);
-      sectorProgram(0);
-      if(failed.has(0))throw Error('Crystal shader did not initialize');
+      skyJob=beginProgram(VoyagerUniverse.vertex,VoyagerUniverse.fragment);
+      worldProgram();
     } catch(e){canvasError.hidden=false;canvasError.textContent='The GPU could not compile the scene shader.';console.error(e);return;}
     const blank=gl.createVertexArray();
     const shipVao=gl.createVertexArray(), shipBuffer=gl.createBuffer();
@@ -170,10 +163,10 @@ void main(){
       gl.bindFramebuffer(gl.FRAMEBUFFER,null);
       return {frame,color,w:0,h:0};
     }
-    const primary=target(),secondary=target();
+    const primary=target();
     let m=null,variant=-1, sw=0,sh=0, scale=losses?.34:.43, fps=60,fpsClock=0, frames=0, budget=7.0;
-    let last=0, lastBroadcast=-1, lastShipPos=[0,0,0], showing=0, fromView=0;
-    let fadeIn=1, sceneKey=0, fromKey=0, warm=1, warmAfter=6.7, compileSince=null;
+    let last=0, lastBroadcast=-1, lastShipPos=[0,0,0];
+    let compileSince=null;
     const jetsData=new Float32Array(30*2*5);
     const mtx=(a,b)=>{const out=new Float32Array(16);for(let j=0;j<4;j++)for(let i=0;i<4;i++){
       out[j*4+i]=a[i]*b[j*4]+a[4+i]*b[j*4+1]+a[8+i]*b[j*4+2]+a[12+i]*b[j*4+3];
@@ -217,14 +210,17 @@ void main(){
       gl.viewport(0,0,width,height);gl.disable(gl.DEPTH_TEST);gl.disable(gl.BLEND);
       gl.useProgram(sky.p);gl.bindVertexArray(blank);
       gl.uniform2f(sky.u.resolution,width,height);
-      for(const [k,x] of Object.entries({seconds:f.t,distance:f.distance,pulse:f.pulse,kick:f.kick,beatSerial:f.beats,
-        beatAge:Math.min(99,f.t-f.lastBeat),arc:f.arc,mid:f.layers.mid,treble:f.layers.treble,motionBass:f.layers.bass,motionMid:f.layers.mid,motionSpark:f.layers.spark,variantKey:opts.key,portalAmount:opts.amount||0})){
-        if(sky.u[k]!=null) gl.uniform1f(sky.u[k],x);
+      const hf=f.field;
+      for(const [k,x] of Object.entries({seconds:f.t,distance:f.distance,kick:f.kick,
+        beatAge:Math.min(99,f.t-f.lastBeat),treble:f.layers.treble,motionBass:f.layers.bass,
+        motionMid:f.layers.mid,motionSpark:f.layers.spark,variation:opts.key*.027,
+        pitch:hf.note,contour:hf.interval,morph:hf.progress})){
+        if(sky.u[k]!=null)gl.uniform1f(sky.u[k],x);
       }
-      if(sky.u.portalCenter!=null)gl.uniform2f(sky.u.portalCenter,opts.door?.[0]||0,opts.door?.[1]||0);
-      if(sky.u.tier!=null)gl.uniform1i(sky.u.tier,opts.tier);
-      if(sky.u.accent!=null)gl.uniform3fv(sky.u.accent,opts.accent);
-      if(sky.u.alternateView!=null)gl.uniform1i(sky.u.alternateView,opts.alternate?1:0);
+      for(const [k,x] of Object.entries({oldA:hf.from.slice(0,4),newA:hf.to.slice(0,4),oldB:hf.from.slice(4),newB:hf.to.slice(4)}))
+        gl.uniform4fv(sky.u[k],x);
+      gl.uniform1i(sky.u.tier,opts.tier);
+      gl.uniform3fv(sky.u.accent,opts.accent);
       gl.drawArrays(gl.TRIANGLES,0,3);
     }
     function shipMesh(seed){
@@ -238,7 +234,7 @@ void main(){
       last=secs;
       if(document.hidden&&!drawOnce) return;
       const paused=!!settings.paused;
-      if(paused&&!drawOnce&&fadeIn>=.998)return;
+      if(paused&&!drawOnce&&sky)return;
       drawOnce=false;
       const isLow=settings.quality==='low', high=settings.quality==='high';
       if(!paused){
@@ -262,43 +258,24 @@ void main(){
       const aspect=w/h, accent=settings.accent||[.38,.85,.8], optVariant=Math.max(0,Math.min(999,Number(settings.variant??9)));
       if(optVariant!==variant)shipMesh(optVariant);
       const thrust=Math.min(1,f.layers.kick*.95+f.pulse*.31+f.layers.bass*.44+f.energy*.16);
-      const intended=sectorProgram(f.scene);
-      let sky=sectorProgram(showing);
-      if(!sky){
+      let activeSky;
+      try{activeSky=worldProgram();}
+      catch(e){console.error(e);canvasError.hidden=false;canvasError.textContent='The GPU could not compile the continuum shader.';cancelAnimationFrame(raf);return;}
+      if(!activeSky){
         if(compileSince===null)compileSince=secs;
-        if(failed.has(0)||secs-compileSince>19){
-          canvasError.hidden=false;canvasError.textContent='The first world is still compiling. If this persists, try Low quality or update your graphics driver.';
-        }
+        if(secs-compileSince>19){canvasError.hidden=false;canvasError.textContent='Waiting for the graphics driver.';}
         return;
       }
       compileSince=null;canvasError.hidden=true;
-      if(intended&&showing!==f.scene&&fadeIn>=.998){
-        fromView=showing;fromKey=sceneKey;showing=f.scene;sky=intended;fadeIn=0;
-      }
-      if(intended&&showing===f.scene)sceneKey=optVariant+f.journey*127;
-      else if(!sceneKey)sceneKey=optVariant;
-      // Warm one additional world in the background if the graphics driver supports it.
-      if(parallel&&f.t>warmAfter&&warm<VoyagerFlight.order.length&&pending.size<2){
-        sectorProgram(warm++);warmAfter=f.t+.8;
-      }
-      if(parallel) for(const id of Array.from(pending.keys()))sectorProgram(id);
-      fadeIn=Math.min(1,fadeIn+Math.min(.052,rawDt)/4.85);
-      const other=fadeIn<.998?sectorProgram(fromView):null;
-      const mode=other?1:0;
-      renderSky(sky,primary,sw,sh,{key:sceneKey,tier,accent});
-      if(other)renderSky(other,secondary,sw,sh,{key:fromKey,tier,accent});
+      renderSky(activeSky,primary,sw,sh,{key:optVariant,tier,accent});
       gl.bindFramebuffer(gl.FRAMEBUFFER,null);gl.viewport(0,0,w,h);
       gl.useProgram(composite.p);gl.activeTexture(gl.TEXTURE0);gl.bindTexture(gl.TEXTURE_2D,primary.color);
       gl.uniform1i(composite.u.frameImage,0);
-      gl.activeTexture(gl.TEXTURE1);gl.bindTexture(gl.TEXTURE_2D,other?secondary.color:primary.color);
-      gl.uniform1i(composite.u.alternateImage,1);gl.uniform2f(composite.u.aspectScale,w/h,1);
+      gl.uniform2f(composite.u.aspectScale,w/h,1);
       gl.uniform3fv(composite.u.edgeColor,accent);
-      gl.uniform1f(composite.u.stage,fadeIn);gl.uniform1f(composite.u.age,f.t);
-      gl.uniform1i(composite.u.blendMode,mode);
-      gl.uniform1f(composite.u.flow,f.distance);gl.uniform1f(composite.u.thrust,thrust);gl.uniform1f(composite.u.spark,Math.min(1,f.layers.spark+.22*f.layers.treble));
+      gl.uniform1f(composite.u.flow,f.distance);gl.uniform1f(composite.u.thrust,thrust);
+      gl.uniform1f(composite.u.spark,Math.min(1,f.layers.spark+.22*f.layers.treble));
       gl.uniform1f(composite.u.flightFx,settings.inspect?0:(settings.reduced?.20:1));
-      gl.uniform1f(composite.u.detail,tier===0?.35:1);
-      gl.uniform2f(composite.u.texel,1/sw,1/sh);
       gl.drawArrays(gl.TRIANGLES,0,3);
       gl.clear(gl.DEPTH_BUFFER_BIT);gl.enable(gl.DEPTH_TEST);gl.depthMask(true);
       const travel=f.phase, portrait=aspect<.86;
@@ -312,10 +289,8 @@ void main(){
       gl.useProgram(ship.p);gl.bindVertexArray(shipVao);
       gl.uniformMatrix4fv(ship.u.model,false,model);gl.uniformMatrix4fv(ship.u.viewProjection,false,vp);
       gl.uniform3fv(ship.u.eye,eye);gl.uniform3fv(ship.u.accent,accent);gl.uniform1f(ship.u.thrust,.12+thrust);
-      const light=[[.21,.61,.57],[.29,.48,.56],[.25,.51,.67],[.48,.33,.65],[.29,.41,.81],[.50,.26,.56]];
-      const fade=fadeIn*fadeIn*(3-2*fadeIn);
-      const a=light[fromView]||light[0],b=light[showing]||light[0];
-      gl.uniform3fv(ship.u.ambiance,a.map((x,i)=>x+(b[i]-x)*fade));
+      const harmonicLight=f.field.current;
+      gl.uniform3fv(ship.u.ambiance,[.23+.34*harmonicLight[0],.24+.29*harmonicLight[1],.48+.28*harmonicLight[2]]);
       gl.drawArrays(gl.TRIANGLES,0,m.triangles*3);
       if(settings.trails!==false&&blend<.995){
         let pi=0;
@@ -359,12 +334,12 @@ void main(){
       }
       if(secs-lastBroadcast>.119){
         lastBroadcast=secs;
-        event('voyager:telemetry',{scene:VoyagerFlight.order[showing],phase:f.phase,transition:fadeIn,
+        event('voyager:telemetry',{phase:f.phase,morph:f.field.progress,harmonic:f.field.detected,pitch:f.field.note,
           energy:f.energy,bass:f.bass,mid:f.mid,high:f.high,onset:f.onset,kick:f.kick,speed:f.warp,fps,triangles:m.triangles,
           bins:audio.bins,bpm:f.bpm,title:audio.title||'',source:audio.kind||'',available:audio.available,
           quality:settings.quality,drawScale:scale,paused,inspect,ready:true});
       }
-      window.Voyager={rendered:true,rendererHealthy:true,gpuRecovery:losses,motion:{kick:f.layers.kick,bass:f.layers.bass,mid:f.layers.mid,treble:f.layers.treble,spark:f.layers.spark},triangles:m.triangles,parts:m.chunks,sector:showing,fromSector:fromView,portal:mode===1,
+      window.Voyager={rendered:true,rendererHealthy:true,gpuRecovery:losses,motion:{kick:f.layers.kick,bass:f.layers.bass,mid:f.layers.mid,treble:f.layers.treble,spark:f.layers.spark},triangles:m.triangles,parts:m.chunks,morph:f.field.progress,reconfigurations:f.field.changes,tone:f.field.detected,pitch:f.field.note,
         seconds:f.t,distance:f.distance,beats:f.beats,drive:f.warp,thrust,scale,sceneResolution:[sw,sh],canvasResolution:[w,h],
         camera:eye,shipPosition:lastShipPos,inspect};
     }

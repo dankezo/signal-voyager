@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.1.3 - Prism Continuum
+
+- Remove the fixed route and all preselected worlds. Use one continuously generated kaleidoscope with depth-staggered reweaving.
+- Add separate fast motion envelopes and longer-window tonal evidence from Windows output and app-local audio.
+- Allow silence and an unchanged repeating beat to keep one uninterrupted structure. Keep the experimental native live wallpaper and tray flow.
+
 ## 0.1.2 - Prism Cathedral
 
 - Replace the opening with a procedural kaleidoscope of faceted shards and mirrored layers.

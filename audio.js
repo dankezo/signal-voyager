@@ -24,6 +24,9 @@ function setup(){
  });
  // Parallel sensing only; the four filters never color the audible signal.
  // AnalyserNode can measure its input without a connection to the output.
+ var pitch=c.createAnalyser();pitch.fftSize=8192;pitch.smoothingTimeConstant=.25;
+ g.connect(pitch);state.pitchAnalyser=pitch;state.pitchDb=new Float32Array(pitch.frequencyBinCount);
+ state.pitchAt=-Infinity;state.tone=null;
  var low=c.createAnalyser();
  low.fftSize=Math.max(128,Math.min(4096,Math.pow(2,Math.round(Math.log2(c.sampleRate*.024)))));
  low.smoothingTimeConstant=0;
@@ -62,7 +65,7 @@ function toggleOutput(){
  var w=outputBridge();if(!w)return;
  if(desktop.selected){stopOutput();fallback();return;}
  release();desktop.selected=true;desktop.status='starting';desktop.at=-Infinity;
- state.mode='desktop';state.title='Windows output (local only)';state.paused=false;
+ state.mode='desktop';desktop.tone=null;state.title='Windows output (local only)';state.paused=false;
  w.postMessage('signal-voyager:system-audio-on');emit();
 }
 function attachOutput(){
@@ -75,6 +78,9 @@ function attachOutput(){
   if(e.status==='active'&&Array.isArray(e.bands)&&e.bands.length===64){
    for(var i=0;i<64;i++)desktop.bands[i]=unit(e.bands[i]);
    desktop.rms=unit(e.rms);desktop.kick=unit(e.kickLevel);desktop.at=performance.now();
+   const t=e.tone;
+   desktop.tone=t&&Array.isArray(t.chroma)&&t.chroma.length===12&&Number.isFinite(t.pitch)?
+    {pitch:t.pitch,confidence:unit(t.confidence),chroma:t.chroma.map(unit)}:null;
   }else{desktop.at=-Infinity;}
   if(prev!==desktop.status){
    state.title=e.status==='active'?'Windows output (local only)':
@@ -144,7 +150,7 @@ async function toggle(){
 function sample(){
  bins.fill(0);
  if(state.mode==='desktop'&&desktop.status==='active'&&performance.now()-desktop.at<500){
-  bins.set(desktop.bands);return {bins:bins,available:desktop.rms>.0002,kind:'desktop',title:state.title,rms:desktop.rms,kickLevel:desktop.kick};
+  bins.set(desktop.bands);return {bins:bins,available:desktop.rms>.0002,kind:'desktop',title:state.title,rms:desktop.rms,kickLevel:desktop.kick,tone:desktop.tone};
  }
  if(state.mode==='system'&&state.system&&performance.now()-state.systemAt<750){
    for(var i=0;i<bins.length;i++)bins[i]=state.system[i];
@@ -160,10 +166,16 @@ function sample(){
    // readings, quiet material gets usable headroom, and a loud attack still rises.
    bins[m]=Math.pow(unit((peak+82)/74),1.28);
   }
+  var now=performance.now();
+  if(window.VoyagerHarmonics&&(now-state.pitchAt>85)){
+   state.pitchAnalyser.getFloatFrequencyData(state.pitchDb);
+   state.tone=window.VoyagerHarmonics.spectrum(state.pitchDb,state.context.sampleRate/8192);
+   state.pitchAt=now;
+  }
   state.waveAnalyser.getFloatTimeDomainData(state.fullWave);
   state.kickAnalyser.getFloatTimeDomainData(state.kickWave);
   return {bins:bins,available:true,title:state.title,kind:state.mode,
-   rms:rms(state.fullWave),kickLevel:rms(state.kickWave)};
+   rms:rms(state.fullWave),kickLevel:rms(state.kickWave),tone:state.tone};
  }
  return {bins:bins,available:false,title:state.title,kind:state.mode};
 }

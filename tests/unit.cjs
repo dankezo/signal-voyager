@@ -10,7 +10,7 @@ test('Ship is a deterministic, volumetric original mesh',()=>{
 });
 test('Silence coasts without fabricated beats',()=>{
  const f=new Flight();for(let i=0;i<21*60;i++)f.update(1/60);
- assert.equal(f.beats,0);assert(f.distance>50);assert.equal(f.scene,1);assert(f.transition<1);
+ assert.equal(f.beats,0);assert(f.distance>50);assert.equal(f.field.changes,0);
 });
 test('Known 120 BPM bass pulses produce onsets, tempo and thrust',()=>{
  const f=new Flight();let max=1;
@@ -18,13 +18,7 @@ test('Known 120 BPM bass pulses produce onsets, tempo and thrust',()=>{
   const bins=Array.from({length:64},(_,k)=>.02+(k<9?.74:0)*Math.exp(-(i%30)/2));
   f.update(1/60,{available:true,bins,kind:'fixture'});max=Math.max(max,f.warp);
  }
- assert.equal(f.bpm,120);assert(f.beats>=16&&f.beats<=20);assert(max>1.4);assert.equal(f.scene,0);
-});
-test('Manual selection starts then completes transition',()=>{
- const f=new Flight();f.update(.016,{}, {scene:'rift'});
- assert.equal(f.scene,2);assert.equal(f.from,0);assert(f.transition<.01);
- for(let i=0;i<220;i++)f.update(1/60,{}, {scene:'rift'});
- assert.equal(f.transition,1);
+ assert.equal(f.bpm,120);assert(f.beats>=16&&f.beats<=20);assert(max>1.4);assert.equal(f.field.changes,0);
 });
 test('Rear chase is critically damped and ignores impulsive kick zoom',()=>{
  const {ChaseCamera,spring}=require('../flight');
@@ -45,19 +39,6 @@ test('Rear chase is critically damped and ignores impulsive kick zoom',()=>{
  assert(Math.abs(a.value-b.value)<1e-10,'smoothing matches elapsed time rather than frame count');
 });
 
-test('Dwell can be extended and never cuts before the configured time',()=>{
- const f=new Flight();
- for(let i=0;i<89*60;i++)f.update(1/60,{}, {dwell:90});
- assert.equal(f.scene,0);
- for(let i=0;i<2*60;i++)f.update(1/60,{}, {dwell:90});
- assert.equal(f.scene,1);
-});
-
-test('The current atlas starts in Signal Matrix and never routes to a planet',()=>{
- const {order}=require('../flight.js');
- assert.equal(order[0],'matrix');
- assert.deepEqual([...order],['matrix','crystal','rift','gate','garden','nebula']);
-});
 const {MotionLanes}=require('../flight.js');
 test('Motion layers respond separately to bass, mid, treble and kick',()=>{
  const band=(l,r)=>({available:true,bins:Array.from({length:64},(_,i)=>i>=l&&i<r?.83:0)});
@@ -70,4 +51,40 @@ test('Motion layers respond separately to bass, mid, treble and kick',()=>{
  const sparkle=lanes.spark;lanes.update(.12,band(51,61),0);assert(lanes.spark<sparkle);
  const k=run(band(0,0));k.update(1/60,band(0,0),.8);
  assert.equal(k.kick,.8);assert.equal(k.bass+k.mid+k.treble+k.spark,0);
+});
+
+test('Pitch evidence reweaves differently over an identical rhythmic bed',()=>{
+ const {spectrum}=require('../harmonics.js');
+ const rate=48000,N=8192,res=rate/N;
+ const extract=(notes)=>{
+  const wave=Float64Array.from({length:N},(_,i)=>(.5-.5*Math.cos(i*Math.PI*2/(N-1)))*
+   notes.reduce((v,n,j)=>v+(.28-j*.035)*Math.sin(2*Math.PI*440*Math.pow(2,(n-69)/12)*i/rate),0));
+  const db=new Float32Array(N/2).fill(-110);
+  for(let b=14;b<=410;b++){
+   const a=2*Math.PI*b/N;
+   let zr=0,zi=0,c=1,s=0,cr=Math.cos(a),si=Math.sin(a);
+   for(let i=0;i<N;i++){zr+=wave[i]*c;zi+=wave[i]*s;const cc=c*cr-s*si;s=c*si+s*cr;c=cc;}
+   db[b]=20*Math.log10(Math.max(1e-12,Math.hypot(zr,zi)*4/N));
+  }
+  return spectrum(db,res);
+ };
+ const first=extract([57,60,64]),second=extract([62,66,69]);
+ assert(Math.abs(first.pitch-57)<.16);assert(Math.abs(second.pitch-62)<.16);
+ assert(first.chroma[9]>.30 && second.chroma[2]>.30);
+ const one=new Flight(),two=new Flight();
+ function run(f,tone,start,length){for(let i=start;i<start+length;i++){
+  const tap=.70*Math.exp(-(i%30)/2);
+  const bins=Array.from({length:64},(_,n)=>.02+(n<9?tap:0));
+  f.update(1/60,{available:true,bins,tone,kind:'chord-fixture'});
+ }}
+ run(one,first,0,60*13);run(two,first,0,60*13);
+ assert.deepEqual(one.field.to,two.field.to);assert.equal(one.field.changes,1);
+ const stable=one.field.current.slice();
+ run(one,first,60*13,60*29);run(two,second,60*13,60*29);
+ assert.equal(one.beats,two.beats);
+ assert.equal(one.field.changes,1,'same pitch and beat must never select a timed scene');
+ assert.equal(two.field.changes,2);
+ assert.deepEqual(one.field.current,stable);assert.notDeepEqual(two.field.current,stable);
+ const synth={start:first.pitch,target:second.pitch,heldChanges:one.field.changes,movingChanges:two.field.changes,matchingOnsets:one.beats};
+ console.log(JSON.stringify(synth));
 });

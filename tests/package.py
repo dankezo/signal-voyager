@@ -2,8 +2,8 @@
 from pathlib import Path
 import sys,zipfile
 root=Path(__file__).resolve().parents[1]
-dest=Path(sys.argv[1]) if len(sys.argv)>1 else root/"Signal-Voyager-v0.1.2.zip"
-files="index.html cockpit.css cockpit.js audio.js flight.js ship.js dimensions.js anomaly.js matrix.js universe.js renderer.js BAT-DAU.txt README.md".split()
+dest=Path(sys.argv[1]) if len(sys.argv)>1 else root/"Signal-Voyager-v0.1.3.zip"
+files="index.html cockpit.css cockpit.js audio.js flight.js ship.js harmonics.js universe.js renderer.js BAT-DAU.txt README.md".split()
 with zipfile.ZipFile(dest,"w",compression=zipfile.ZIP_DEFLATED,compresslevel=9) as z:
     for name in files:
         info=zipfile.ZipInfo(name,date_time=(2026,12,5,0,0,0))

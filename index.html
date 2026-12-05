@@ -6,11 +6,9 @@
 <meta name="theme-color" content="#070d11">
 <title>Signal Voyager · Deep Field Cockpit</title>
 <link rel="stylesheet" href="cockpit.css">
+<script defer src="harmonics.js"></script>
 <script defer src="flight.js"></script>
 <script defer src="ship.js"></script>
-<script defer src="dimensions.js"></script>
-<script defer src="anomaly.js"></script>
-<script defer src="matrix.js"></script>
 <script defer src="universe.js"></script>
 <script defer src="audio.js"></script>
 <script defer src="cockpit.js"></script>
@@ -36,9 +34,9 @@
  <div class="viewfinder" aria-hidden="true"><i></i><i></i><i></i><i></i></div>
  <div class="callout"><p class="eyebrow">OBSERVATION WINDOW</p><span id="phase">Cruise</span></div>
  <section class="nav" aria-label="Navigation telemetry">
-   <div class="nav-top"><span class="eyebrow"><i class="beacon"></i> NAVIGATION</span><span class="sector-code mono" id="sector-code">AUTO</span></div>
-   <p class="scene-name" id="scene-name">Deep field</p>
-   <p class="nav-caption" id="scene-caption">Autonomous route · Flight telemetry</p>
+   <div class="nav-top"><span class="eyebrow"><i class="beacon"></i> FIELD SIGNAL</span><span class="sector-code mono" id="sector-code">IDLE</span></div>
+   <p class="scene-name" id="scene-name">Prism Continuum</p>
+   <p class="nav-caption" id="scene-caption">Live prismatic field · Flight telemetry</p>
    <div class="nav-metrics"><span><small>MOTION</small><b id="speed">—</b></span><span><small>FPS</small><b id="fps">—</b></span></div>
    <div class="spectrum" id="spectrum-row"><p class="eyebrow">AUDIO SPECTRUM <span class="spectrum-status"><b id="kick-beacon" title="Kick detected" aria-hidden="true"></b><span id="input-status">STANDBY</span></span></p><canvas id="spectrum" aria-label="Live audio spectrum"></canvas></div>
  </section>
@@ -89,8 +87,7 @@
  <div class="drawer-head"><div><p class="eyebrow">FLIGHT DECK</p><h2 id="settings-title">Cockpit settings</h2></div><button class="close" id="close-settings" type="button" aria-label="Close settings">×</button></div>
  <div class="drawer-scroll">
  <fieldset><legend>Flight configuration</legend>
-   <label>Flight route <select id="scene-setting"><option value="auto">Auto · starts in Prism Cathedral</option><option value="matrix">Prism Cathedral</option><option value="crystal">Crystal fields</option><option value="nebula">Nebula passage</option><option value="rift">Mirror rift</option><option value="gate">Fractal gate</option><option value="garden">Phase garden</option></select></label>
-   <label for="dwell-setting">Time per world <output id="dwell-value"></output></label><input id="dwell-setting" type="range" min="20" max="240" step="5" value="20"><small class="dwell-hint">Minimum in Auto; waits briefly for a musical accent.</small>
+   <label>Structural response <output id="morph-value"></output></label><input id="morph-setting" type="range" min=".55" max="1.8" step=".05" value="1"><small class="dwell-hint">How readily new musical material reweaves the one continuous field.</small>
    <label>Accent color <input id="accent-setting" type="color" value="#84ffe0"></label>
    <label>Variation <output id="variant-value"></output></label><input type="range" aria-label="Variation" id="variant-setting" min="0" max="19" step="1" value="0">
    <label>Audio sensitivity <output id="sensitivity-value"></output></label><input type="range" aria-label="Audio sensitivity" id="sensitivity-setting" min=".35" max="2.2" step=".05" value="1">

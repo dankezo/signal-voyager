@@ -2,7 +2,7 @@
 param(
     [string]$SourceRoot = (Split-Path -Parent $PSScriptRoot),
     [string]$OutputDir = (Join-Path (Split-Path -Parent $PSScriptRoot) 'dist'),
-    [string]$Version = '0.1.2',
+    [string]$Version = '0.1.3',
     [string]$SdkCache = (Join-Path $env:TEMP 'SignalVoyagerNative'),
     [switch]$Package
 )
@@ -48,12 +48,9 @@ try {
     }
 } finally { $archive.Dispose() }
 
-$assetNames = @('index.html','cockpit.css','flight.js','ship.js','universe.js','audio.js','cockpit.js','renderer.js')
+$assetNames = @('index.html','cockpit.css','harmonics.js','flight.js','ship.js','universe.js','audio.js','cockpit.js','renderer.js')
 $indexPath = Join-Path $root 'index.html'
 $index = Get-Content -Raw -LiteralPath $indexPath
-foreach ($layer in @('dimensions.js','anomaly.js','matrix.js')) {
-    if ($index.Contains($layer)) { $assetNames += $layer }
-}
 foreach ($name in $assetNames) {
     $file = Join-Path $root $name
     if (!(Test-Path -LiteralPath $file -PathType Leaf)) { throw "Required renderer file not found: $name" }

@@ -10,10 +10,9 @@ function flag(value,fallback){return typeof value==='boolean'?value:fallback;}
 function validColor(value){return typeof value==='string'&&/^#[a-f\d]{6}$/i.test(value);}
 var incoming=read('settings',{});if(!incoming||typeof incoming!=='object')incoming={};
 var prefs={
- scene:enumVal(incoming.scene,['auto','matrix','crystal','nebula','rift','gate','garden'],'auto'),
  color:validColor(incoming.color)?incoming.color:'#84ffe0',
  variant:Math.round(number(incoming.variant,0,19,0)),
- dwell:Math.round(number(incoming.dwell,20,240,20)/5)*5,
+ morph:number(incoming.morph,.55,1.8,1),
  sensitivity:number(incoming.sensitivity,.35,2.2,1),
  quality:enumVal(incoming.quality,['auto','low','high'],'auto'),
  trails:flag(incoming.trails,true),
@@ -23,21 +22,20 @@ var prefs={
  calendar:flag(incoming.calendar,true),
  dock:flag(incoming.dock,true)
 };
-var state={scene:prefs.scene,accent:[.52,1,.88],variant:prefs.variant,dwell:prefs.dwell,sensitivity:prefs.sensitivity,quality:prefs.quality,trails:prefs.trails,inspect:false,paused:false};
+var state={accent:[.52,1,.88],variant:prefs.variant,morph:prefs.morph,sensitivity:prefs.sensitivity,quality:prefs.quality,trails:prefs.trails,inspect:false,paused:false};
 var scenic=false, drawer=null;
 var status=$('status');
 var audio=window.VoyagerAudio;
-var sceneNames={matrix:['Prism Cathedral','M–01','Kaleidoscopic architecture · Flight telemetry'],auto:['Deep field','AUTO','Autonomous route · Flight telemetry'],crystal:['Crystal fields','C–01','Crystalline belt · Flight telemetry'],nebula:['Nebula passage','N–02','Diffuse gas region · Flight telemetry'],rift:['Mirror rift','R–04','Prismatic fracture · Flight telemetry'],gate:['Fractal gate','F–06','Recursive architecture · Flight telemetry'],garden:['Phase garden','P–07','Folded caustics · Flight telemetry']};
 var formatTime=new Intl.DateTimeFormat(undefined,{hour:'2-digit',minute:'2-digit'});
 var formatDay=new Intl.DateTimeFormat(undefined,{weekday:'long',month:'long',day:'numeric'});
 var formatWeek=new Intl.DateTimeFormat(undefined,{weekday:'narrow'});
 function sync(){
  var rgb=[parseInt(prefs.color.slice(1,3),16),parseInt(prefs.color.slice(3,5),16),parseInt(prefs.color.slice(5,7),16)];
- state.scene=prefs.scene;state.accent=rgb.map(function(x){return x/255;});state.variant=prefs.variant;
- state.dwell=prefs.dwell;state.sensitivity=prefs.sensitivity;state.quality=prefs.quality;state.trails=prefs.trails;
+ state.accent=rgb.map(function(x){return x/255;});state.variant=prefs.variant;
+ state.morph=prefs.morph;state.sensitivity=prefs.sensitivity;state.quality=prefs.quality;state.trails=prefs.trails;
  document.documentElement.style.setProperty('--accent',prefs.color);
  document.documentElement.style.setProperty('--accent-rgb',rgb.join(','));
- $('dwell-value').textContent=Math.floor(prefs.dwell/60)+':'+String(prefs.dwell%60).padStart(2,'0');
+ $('morph-value').textContent=prefs.morph.toFixed(2)+'x';
  $('variant-value').textContent=String(prefs.variant+1).padStart(2,'0');
  $('sensitivity-value').textContent=prefs.sensitivity.toFixed(2)+'×';
  $('top-clock').hidden=!prefs.clock;$('track-title').hidden=!prefs.title;
@@ -56,8 +54,7 @@ function bind(id,keyName,parser,event){
  else input.value=prefs[keyName];
  input.addEventListener(event||'change',function(){prefs[keyName]=parser(input);sync();});
 }
-bind('scene-setting','scene',function(e){return enumVal(e.value,['auto','matrix','crystal','nebula','rift','gate','garden'],'auto');});
-bind('dwell-setting','dwell',function(e){return number(e.valueAsNumber,20,240,20);},'input');
+bind('morph-setting','morph',function(e){return number(e.valueAsNumber,.55,1.8,1);},'input');
 bind('accent-setting','color',function(e){return validColor(e.value)?e.value:prefs.color;},'input');
 bind('variant-setting','variant',function(e){return number(e.valueAsNumber,0,19,0);},'input');
 bind('sensitivity-setting','sensitivity',function(e){return number(e.valueAsNumber,.35,2.2,1);},'input');
@@ -393,9 +390,10 @@ function paintPlot(chart,bins){
 function phaseText(v){return String(v||'Cruise').replace(/[_-]/g,' ').replace(/^./,function(c){return c.toUpperCase();});}
 window.addEventListener('voyager:telemetry',function(e){
  var d=e.detail||{};
- var data=sceneNames[d.scene]||sceneNames.auto;
- $('scene-name').textContent=data[0];$('sector-code').textContent=data[1];$('scene-caption').textContent=data[2];
- $('phase').textContent=d.paused?'Flight paused':state.inspect?'Ship inspection · drag to orbit':(typeof d.transition==='number'&&d.transition<.97?'Sector transition':(d.bpm>0?'Cruise · '+d.bpm+' detected BPM':(typeof d.phase==='string'?phaseText(d.phase):'Cruise')));
+ var moving=d.morph<.98;
+ $('scene-name').textContent='Prism Continuum';$('sector-code').textContent=d.harmonic?'TONAL':'SPECTRAL';
+ $('scene-caption').textContent=moving?'Tonal field reweaving':d.harmonic?'Live pitch and chroma evidence':'Continuous prismatic field';
+ $('phase').textContent=d.paused?'Flight paused':state.inspect?'Ship inspection':moving?'Structural morph':(d.bpm>0?'Cruise / '+d.bpm+' detected BPM':'Cruise');
  $('fps').textContent=typeof d.fps==='number'&&Number.isFinite(d.fps)?String(Math.round(d.fps)):'—';
  $('speed').textContent=typeof d.speed==='number'&&Number.isFinite(d.speed)?d.speed.toFixed(2)+'×':'—';
  var policy=(typeof d.quality==='string'&&d.quality)?' · '+d.quality+' quality':'';

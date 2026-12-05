@@ -5,7 +5,7 @@
   const lerp=(a,b,t)=>a+(b-a)*t;
   const smooth=(a,b,dt,tau)=>lerp(a,b,1-Math.exp(-dt/tau));
   const median=arr=>{if(!arr.length)return 0;const s=arr.slice().sort((x,y)=>x-y);return s[s.length>>1];};
-  const order=['matrix','crystal','rift','gate','garden','nebula'];
+  const HarmonicField=(root?.VoyagerHarmonics||require('./harmonics.js')).HarmonicField;
   // Local-audio motion lanes. These are bands/envelopes, not isolated instruments.
   class MotionLanes {
     constructor(){this.kick=0;this.bass=0;this.mid=0;this.treble=0;this.spark=0;this.highPrior=null;}
@@ -36,15 +36,12 @@
       this.floor=.016;this.env=.0;this.previous=null;this.fluxMean=.01;this.deviation=.012;
       this.beats=0;this.lastBeat=-99;this.periods=[];this.bpm=0;
       this.age=0;this.lastCue=0;this.lastCueBeat=0;this.section=0;this.sectionSlow=0;this.kick=0;this.kickFast=0;this.kickSlow=0;this.kickNoise=.018;this.kickPrior=null;
-      this.scene=0;this.from=0;this.journey=0;this.fromJourney=0;this.transition=1;this.mode='auto';this.available=false;
+      this.field=new HarmonicField();this.available=false;
       this.kind='idle';this.history=[];this.onset=false;this.layers=new MotionLanes();
     }
     update(dt,source={},settings={}){
       dt=clamp(dt,0,.085);this.t+=dt;this.age+=dt;
       const bins=source.bins||[], n=bins.length;
-      const requested=order.indexOf(settings.scene);
-      if(requested>=0&&requested!==this.scene)this.change(requested);
-      if((settings.scene||'auto')!==this.mode){this.mode=settings.scene||'auto';this.lastCue=this.t;this.lastCueBeat=this.beats;}
       const active=!!source.available&&n>=8;
       if(active!==this.available || (source.kind||'idle')!==this.kind) {
         this.previous=null;this.env=0;this.floor=.016;this.fluxMean=.01;this.deviation=.012;
@@ -118,14 +115,7 @@
       this.pulse*=Math.exp(-dt*4.6);
       this.kick*=Math.exp(-dt*7.6);
       this.layers.update(dt,source,this.kick);
-      const since=this.t-this.lastCue, bars=this.beats-this.lastCueBeat;
-      const dwell=clamp(settings.dwell??20,20,240);
-      const newPhrase=active&&since>=dwell&&bars>=4&&this.onset&&
-        (this.beats%4===1||Math.abs(this.section-this.sectionSlow)>.14||since>dwell+1.1);
-      const idleJourney=since>=dwell&&(!active||this.energy<.10);
-      const longLeg=since>=dwell+2.4&&active;
-      if(requested<0 && (newPhrase||idleJourney||longLeg)) this.change((this.scene+1)%order.length,true);
-      this.transition=Math.min(1,this.transition+dt/3.25);
+      this.field.update(dt,source,this.layers,settings);
       const reduced=!!settings.reduced, inspect=!!settings.inspect;
       this.driveBass=smooth(this.driveBass,this.bass,dt,.44);
       this.arc=smooth(this.arc,.55*this.mid+.35*this.energy+.10*this.high,dt,.62);
@@ -134,12 +124,6 @@
       this.distance+=dt*this.warp*(reduced?1.11:4.10)*(inspect?.16:1);
       this.phase+=dt*(.48+.44*this.mid)*this.warp;
       return this;
-    }
-    change(to,nextLeg=false){
-      if(to===this.scene) return;
-      this.from=this.scene;this.fromJourney=this.journey;
-      if(nextLeg&&to===0)this.journey++;
-      this.scene=to;this.transition=0;this.lastCue=this.t;this.lastCueBeat=this.beats;
     }
   }
   // Closed-form critical damping: one step has the same elapsed-time trajectory
@@ -180,6 +164,6 @@
         yaw:(-.022+side*.167)*(1-blend),roll:(side*.086+Math.sin(travel*.104)*.047*motion)*(1-blend)};
     }
   }
-  const api={Flight,MotionLanes,ChaseCamera,order,clamp,smooth,spring};
+  const api={Flight,MotionLanes,ChaseCamera,clamp,smooth,spring};
   if(typeof module!=='undefined')module.exports=api;if(root)root.VoyagerFlight=api;
 })(typeof window!=='undefined'?window:null);

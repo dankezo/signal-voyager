@@ -83,7 +83,7 @@ test('Calibrated low-band envelope follows real low PCM, not merely any loud PCM
  const {audio,pcm,filters,analysers}=load(false);await audio.file({name:'fixture.wav'});
  assert.deepEqual(filters.map(f=>[f.type,f.frequency.value]),[['highpass',34],['highpass',34],['lowpass',145],['lowpass',145]]);
  assert.equal(analysers[0].smoothingTimeConstant,.08);
- assert.equal(analysers[1].fftSize,1024);
+ assert.equal(analysers[1].fftSize,8192);assert.equal(analysers[2].fftSize,1024);
  pcm(tone(80,.45));const bass=audio.sample();
  pcm(tone(1000,.45));const mid=audio.sample();
  pcm(tone(9,.45));const dc=audio.sample();

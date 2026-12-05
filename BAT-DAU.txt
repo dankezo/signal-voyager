@@ -1,20 +1,10 @@
-SIGNAL VOYAGER v0.1.2
-Buồng lái desktop theo nhạc
+SIGNAL VOYAGER v0.1.3
 
-1. Giải nén toàn bộ ZIP.
-2. Nếu có Signal-Voyager.exe: mở file đó, giữ các DLL và thư mục assets cạnh nó. F11 bật toàn màn hình, Esc thoát. Bản Web mở index.html bằng Chrome/Edge có WebGL 2.
-3. Bấm Demo audio hoặc Open audio để chọn nhạc trên máy.
-4. Bấm Inspect ship rồi kéo chuột để xoay quanh tàu 3D.
-5. H = ẩn / hiện buồng lái. I = đổi giữa bay và xem tàu.
-6. Settings: chọn cảnh, màu, biến thể, độ nhạy, chất lượng và widget. Time per world mặc định 20 giây (chỉnh được 20–240 giây).
-   Widgets: lịch tuần, ghi chú và ghim link web.
+1. Giải nén ZIP, giữ DLL và thư mục assets cạnh Signal-Voyager.exe rồi mở EXE.
+2. Bấm Windows audio để bắt nhạc đang phát qua đầu ra mặc định. Demo audio và Open audio vẫn dùng được.
+3. Không còn danh sách map. Cả chuyến bay là một kính vạn hoa sinh theo âm thanh; trong Settings, chỉnh Structural response để điều tiết mức phản ứng và Variation để đổi vân kính.
+4. Settings > Start live wallpaper để thử nền động Windows trên một màn hình tương thích. Win+D để xem. Dừng qua icon ở khay Windows.
+5. H ẩn giao diện, I xem tàu, F11 toàn màn hình. X đưa cửa sổ về khay; Exit thoát hẳn.
+6. Bản web mở index.html bằng Chrome hoặc Edge. Wallpaper Engine có cầu đọc phổ; trình duyệt thường không nghe nhạc từ app khác.
 
-Nếu anh đã có Wallpaper Engine: import index.html vào editor dưới dạng Web wallpaper.
-Bản EXE: bấm Windows audio để nghe âm thanh từ thiết bị phát mặc định trên máy. App chỉ phân tích tại chỗ, không lưu âm thanh. Bản Web chỉ nhận nhạc hệ thống khi mở trong host tương thích như Wallpaper Engine.
-
-Tàu và môi trường dựng bằng code. Không phụ thuộc CDN; audio không được upload.
-
-
-Nút X của app đưa Signal Voyager xuống khay Windows cạnh đồng hồ. Nếu chưa thấy icon, bấm dấu ^. Menu Open để hiện lại; Exit để tắt hẳn.
-Edit Layout để kéo và đổi kích thước, Lock để khóa.
-Để nền chuyển động sau các icon: Settings > Start live wallpaper. Dừng hoặc mở lại app từ khay Windows. Chế độ live yêu cầu một màn hình và Explorer tương thích; nút đặt ảnh tĩnh vẫn là lựa chọn riêng.
+Âm thanh chỉ được phân tích trên máy, không lưu hay upload.

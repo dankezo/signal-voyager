@@ -42,25 +42,22 @@ const gl=new Proxy(vals,{get(o,k){
    log.push([k,args.map(wrap)]);
  };
 }});
-const window={VoyagerUI:{settings:{scene:mode,quality:'auto',inspect,variant:9}},VoyagerAudio:{
+const window={VoyagerUI:{settings:{quality:'auto',inspect,variant:9}},VoyagerAudio:{
  sample(){if(actualAudio){while(sampleCursor+1<actualAudio.length&&actualAudio[sampleCursor+1].t<=mediaTime)sampleCursor++;return mediaTime<actualAudio[0].t?{available:false,bins:[]}:actualAudio[sampleCursor];}if(!movie&&process.argv[3]!=='beat')return {available:false,bins:[]};
  const t=(tick-2)/(movie?movieFPS:60), tap=Math.exp(-30*((t%0.5+0.5)%0.5));
- return {available:true,kind:'cinematic-fixture',kickLevel:tap*.93,bins:Array.from({length:64},(_,i)=>.02+tap*(i<9?.85:i<28?.15:.07))};}},
+ const n=t<4?57:62,chroma=Array(12).fill(0);chroma[n%12]=.61;chroma[(n+7)%12]=.39;
+ return {available:true,tone:{pitch:n,chroma,confidence:.85},kind:'cinematic-fixture',kickLevel:tap*.93,bins:Array.from({length:64},(_,i)=>.02+tap*(i<9?.85:i<28?.15:.07))};}},
  addEventListener(k,f){cb[k]=f;},dispatchEvent(e){events.push(e.detail);}};
 const canvas={clientWidth:dims[0],clientHeight:dims[1],getContext(){return gl},addEventListener(k,f){cb[k]=f;},after(){}};
 const context=vm.createContext({window,document:{getElementById(){return canvas},createElement(){return {setAttribute(){},style:{}}}},matchMedia(){return {matches:false};},
  requestAnimationFrame(f){pending=f;return ++tick;},cancelAnimationFrame(){},devicePixelRatio:1,console,CustomEvent:class{constructor(name,options){this.name=name;this.detail=options.detail;}}});
-for(const name of ['flight','ship','dimensions','anomaly','matrix','universe','renderer']){
+for(const name of ['harmonics','flight','ship','universe','renderer']){
   let txt=fs.readFileSync(path.join(__dirname,'..',name+'.js'),'utf8');
   vm.runInContext(txt+'\n'+(name==='renderer'?'':'this.Voyager'+name[0].toUpperCase()+name.slice(1)+'=window.Voyager'+name[0].toUpperCase()+name.slice(1)+';'),context,{filename:name+'.js'});
 }
 const init=log;
 for(let i=0;i<=(movie?599:251);i++){
  log=[];
- if(((movie&&!actualAudio)||process.argv[3]==='transition')&&i===137)cb['voyager:settings']({detail:{scene:'rift'}});
- if(movie&&actualAudio&&process.env.VOYAGER_CAPTURE_SWITCH&&i===314)cb['voyager:settings']({detail:{scene:process.env.VOYAGER_CAPTURE_SWITCH}});
- if(movie&&!actualAudio&&i===326)cb['voyager:settings']({detail:{scene:'gate'}});
- if(movie&&!actualAudio&&i===464)cb['voyager:settings']({detail:{scene:'garden'}});
  mediaTime=i/(movie?movieFPS:60);
  pending(mediaTime*1000);
  if(movie||[0,1,251].includes(i))frames.push(log);
