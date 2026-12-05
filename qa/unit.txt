@@ -1,0 +1,12 @@
+✔ Ship is a deterministic, volumetric original mesh (37.452523ms)
+✔ Silence coasts without fabricated beats (3.837199ms)
+✔ Known 120 BPM bass pulses produce onsets, tempo and thrust (13.132ms)
+✔ Manual selection starts then completes transition (0.783853ms)
+ℹ tests 4
+ℹ suites 0
+ℹ pass 4
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 162.789519

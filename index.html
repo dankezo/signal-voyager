@@ -1,0 +1,93 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#070d11">
+<title>Signal Voyager · Deep Field Cockpit</title>
+<link rel="stylesheet" href="cockpit.css">
+<script defer src="flight.js"></script>
+<script defer src="ship.js"></script>
+<script defer src="universe.js"></script>
+<script defer src="audio.js"></script>
+<script defer src="cockpit.js"></script>
+<script defer src="renderer.js"></script>
+</head>
+<body>
+<canvas id="flight-canvas" aria-label="Animated view of the spacecraft traveling through space"></canvas>
+<div class="shade" aria-hidden="true"></div>
+<div class="cockpit" id="cockpit">
+<header class="mast">
+  <div class="brand">
+    <svg class="insignia" viewBox="0 0 44 44" aria-hidden="true" fill="none"><path d="M22 3.5 41 34H3L22 3.5Z" stroke="currentColor" stroke-width="1.2"/><path d="m11 30 11-13 11 13M22 17v18M8 38h28" stroke="currentColor" stroke-width="1.2"/><circle cx="22" cy="11" r="1.6" fill="currentColor"/></svg>
+    <div><p class="eyebrow deck-name">DEEP FIELD / <span>SV–01</span></p><h1>Signal Voyager</h1></div>
+  </div>
+  <div class="top-actions">
+    <div class="clock" id="top-clock" hidden><time id="clock-value"></time><small>LOCAL TIME</small></div>
+    <button class="line-button" id="widgets-button" type="button" aria-controls="widgets" aria-expanded="false"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="7" height="7" rx="1"/><rect x="14" y="4" width="7" height="7" rx="1"/><rect x="3" y="15" width="7" height="6" rx="1"/><rect x="14" y="15" width="7" height="6" rx="1"/></svg><span>Widgets</span></button>
+    <button class="line-button" id="settings-button" type="button" aria-controls="settings" aria-expanded="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h16"/><circle cx="8" cy="6" r="2"/><circle cx="16" cy="12" r="2"/><circle cx="11" cy="18" r="2"/></svg><span>Settings</span></button>
+  </div>
+</header>
+<main class="frame" aria-label="Voyager cockpit controls">
+ <div class="viewfinder" aria-hidden="true"><i></i><i></i><i></i><i></i></div>
+ <div class="callout"><p class="eyebrow">OBSERVATION WINDOW</p><span id="phase">Cruise</span></div>
+ <section class="nav" aria-label="Navigation telemetry">
+   <div class="nav-top"><span class="eyebrow"><i class="beacon"></i> NAVIGATION</span><span class="sector-code mono" id="sector-code">AUTO</span></div>
+   <p class="scene-name" id="scene-name">Deep field</p>
+   <p class="nav-caption" id="scene-caption">Autonomous route · Flight telemetry</p>
+   <div class="nav-metrics"><span><small>MOTION</small><b id="speed">—</b></span><span><small>FPS</small><b id="fps">—</b></span></div>
+   <div class="spectrum" id="spectrum-row"><p class="eyebrow">AUDIO SPECTRUM <span id="input-status">STANDBY</span></p><canvas id="spectrum" aria-label="Live audio spectrum"></canvas></div>
+ </section>
+</main>
+<nav id="website-dock" class="website-dock" aria-label="Pinned websites" hidden></nav>
+<footer class="command">
+ <div class="sound-source"><span class="source-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M3 10v4m4-7v10m5-14v18m5-14v10m4-7v4"/></svg></span><div><p class="eyebrow">SIGNAL INPUT</p><p id="track-title">Listening for a source</p></div></div>
+ <div class="transport">
+   <button class="action primary" id="demo" type="button"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m8 5 12 7-12 7z"/></svg><span>Demo audio</span></button>
+   <button class="action" id="choose" type="button"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v12m-4-8 4-4 4 4M4 14v6h16v-6"/></svg><span>Open audio</span></button>
+   <button class="action icon-only" id="audio-pause" type="button" aria-label="Pause audio" title="Pause audio" disabled><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5v14m6-14v14"/></svg></button>
+   <input id="audio-file" type="file" accept="audio/*,.mp3,.m4a,.aac,.ogg,.flac,.wav" hidden>
+ </div>
+ <div class="view-actions" aria-label="Flight view controls">
+   <button id="inspect" type="button" class="action" aria-pressed="false" title="Inspect ship (I)">Inspect ship</button>
+   <button id="scenic" type="button" class="action" aria-pressed="false" title="Scenic mode (H)"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 4H4v5m11-5h5v5M4 15v5h5m11-5v5h-5"/></svg><span>Scenic</span></button>
+ </div>
+</footer>
+<aside class="drawer" id="settings" aria-labelledby="settings-title" hidden>
+ <div class="drawer-head"><div><p class="eyebrow">FLIGHT DECK</p><h2 id="settings-title">Cockpit settings</h2></div><button class="close" id="close-settings" type="button" aria-label="Close settings">×</button></div>
+ <div class="drawer-scroll">
+ <fieldset><legend>Flight configuration</legend>
+   <label>Flight route <select id="scene-setting"><option value="auto">Auto rotate</option><option value="crystal">Crystal fields</option><option value="nebula">Nebula passage</option><option value="orbit">Orbital drift</option></select></label>
+   <label>Accent color <input id="accent-setting" type="color" value="#84ffe0"></label>
+   <label>Variation <output id="variant-value"></output></label><input type="range" aria-label="Variation" id="variant-setting" min="0" max="19" step="1" value="0">
+   <label>Audio sensitivity <output id="sensitivity-value"></output></label><input type="range" aria-label="Audio sensitivity" id="sensitivity-setting" min=".35" max="2.2" step=".05" value="1">
+   <label>Render quality <select id="quality-setting"><option value="auto">Adaptive</option><option value="low">Low</option><option value="high">High</option></select></label>
+   <label><span>Ship trails</span><input id="trails-setting" type="checkbox" checked></label>
+   <label><span>Pause flight</span><input id="paused-setting" type="checkbox"></label>
+ </fieldset>
+ <fieldset><legend>Display widgets</legend>
+   <label><span>Local clock</span><input id="clock-setting" type="checkbox"></label>
+   <label><span>Song title</span><input id="title-setting" type="checkbox" checked></label>
+   <label><span>Mini spectrum</span><input id="spectrum-setting" type="checkbox" checked></label>
+   <label><span>Calendar and note</span><input id="calendar-setting" type="checkbox" checked></label>
+   <label><span>Website dock</span><input id="dock-setting" type="checkbox" checked></label>
+ </fieldset>
+ <div class="help"><span><kbd>H</kbd> Scenic mode</span><span><kbd>I</kbd> Inspect ship</span><span><kbd>Esc</kbd> Close panels</span></div>
+ </div>
+</aside>
+<aside class="drawer" id="widgets" aria-labelledby="widgets-title" hidden>
+ <div class="drawer-head"><div><p class="eyebrow">FLIGHT DECK</p><h2 id="widgets-title">Personal widgets</h2></div><button class="close" id="close-widgets" type="button" aria-label="Close widgets">×</button></div>
+ <div class="drawer-scroll">
+ <section id="calendar-widget"><p class="eyebrow">LOCAL CALENDAR</p><time id="calendar-date"></time><div class="week" id="calendar-week" aria-label="Current week"></div><label for="note" class="eyebrow note-label">PERSONAL NOTE</label><textarea id="note" placeholder="Leave yourself a note…" maxlength="1000" rows="2"></textarea></section>
+ <section class="shortcuts">
+   <p class="eyebrow">WEBSITE SHORTCUTS</p><p class="muted">Web links only. A browser wallpaper cannot launch native apps or local files.</p>
+   <ul id="links"></ul><form id="link-form"><label class="sr-only" for="link-url">Website URL</label><input id="link-url" type="url" placeholder="https://example.com" required maxlength="512"><button class="line-button" type="submit">Add</button></form><p id="link-error" class="error" aria-live="polite"></p>
+ </section>
+ <section class="runtime"><p class="eyebrow">RENDERER</p><p id="runtime-info">Waiting for flight telemetry…</p></section>
+ </div>
+</aside>
+</div>
+<button id="return-cockpit" class="scenic-return" type="button" hidden>Show cockpit <kbd>H</kbd></button>
+<div id="status" class="sr-only" role="status" aria-live="polite"></div>
+</body>
+</html>

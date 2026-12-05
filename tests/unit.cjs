@@ -1,0 +1,28 @@
+const assert=require('node:assert/strict'),{test}=require('node:test');
+const {make}=require('../ship.js'),{Flight}=require('../flight.js');
+test('Ship is a deterministic, volumetric original mesh',()=>{
+ const s=make(9);assert(s.triangles>1500);assert.equal(s.data.length,s.triangles*30);assert.equal(s.jets.length,2);
+ for(let i=0;i<s.data.length;i+=10){
+  assert([...s.data.subarray(i,i+10)].every(Number.isFinite));assert(Math.abs(Math.hypot(...s.data.subarray(i+3,i+6))-1)<1e-6);
+ }
+ for(let k=0;k<3;k++){const v=[];for(let i=k;i<s.data.length;i+=10)v.push(s.data[i]);assert(Math.max(...v)-Math.min(...v)>[6,1,6][k]);}
+ assert.deepEqual(make(9).data,s.data);assert.notDeepEqual(make(4).data,s.data);
+});
+test('Silence coasts without fabricated beats',()=>{
+ const f=new Flight();for(let i=0;i<32*60;i++)f.update(1/60);
+ assert.equal(f.beats,0);assert(f.distance>70);assert.equal(f.scene,1);assert(f.transition<1);
+});
+test('Known 120 BPM bass pulses produce onsets, tempo and thrust',()=>{
+ const f=new Flight();let max=1;
+ for(let i=0;i<600;i++){
+  const bins=Array.from({length:64},(_,k)=>.02+(k<9?.74:0)*Math.exp(-(i%30)/2));
+  f.update(1/60,{available:true,bins,kind:'fixture'});max=Math.max(max,f.warp);
+ }
+ assert.equal(f.bpm,120);assert(f.beats>=16&&f.beats<=20);assert(max>1.4);assert.equal(f.scene,0);
+});
+test('Manual selection starts then completes transition',()=>{
+ const f=new Flight();f.update(.016,{}, {scene:'orbit'});
+ assert.equal(f.scene,2);assert.equal(f.from,0);assert(f.transition<.01);
+ for(let i=0;i<220;i++)f.update(1/60,{}, {scene:'orbit'});
+ assert.equal(f.transition,1);
+});
