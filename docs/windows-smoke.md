@@ -1,7 +1,14 @@
-# Windows host baseline before the split-shader revision
+# Windows release validation
 
-A pre-release Windows x64 host build was launched as Signal-Voyager.exe on Windows with Microsoft WebView2 158.0.4370.45. It exited successfully after observing its own rendered page: WebGL 2 active, Crystal Fields loaded, 1,726 ship triangles, and a 992×620 canvas in a 640×400 CSS viewport.
+The exact v0.1.0 portable EXE passed a fresh-profile WinForms/WebView2 smoke test with the shipped assets. WebGL 2 initialized and drew the procedural VEIL-09 mesh (1,726 triangles) in Crystal Fields.
 
-The first approximately four-second, unfocused smoke run recorded 207 frame intervals in the default rear chase view: median cadence 59.88 FPS (1000 ÷ median frame interval), p95 interval 16.8 ms, and a worst interval of 550.1 ms. The second run, focused and with no binary or asset changes, recorded 240 intervals, 59.88 FPS median cadence, 16.9 ms p95, and 17.7 ms worst. These are two short runs; they do not establish the cause of the first spike or sustained performance across devices, window sizes or scenes.
+| Check | CSS viewport | Canvas | Median FPS | p95 interval | Worst interval |
+| --- | --- | --- | --- | --- | --- |
+| Exact retail EXE, rear view, 241 intervals | 640×400 | 992×620 | 59.88 | 17.0 ms | 17.4 ms |
+| Separate instrumented host, 493 intervals | 1280×720 | 1984×1116 | 59.88 | 16.9 ms | 99.9 ms |
 
-The unit tests separately check that the rear camera does not snap on synthetic kicks, and that the critically damped motion remains consistent across different time-step subdivisions. The renderer capture harness separately exercised each of the six sectors. Neither replaces an interactive play test across all Windows hardware.
+The separate 8.30-second stress check used the same web assets, adaptive quality (900×507 world buffer), deterministic 120 BPM input and a triggered sector transition. It detected 16 of 17 injected pulses. The 99.9 ms maximum was one interval; these short runs do not establish stutter-free fullscreen performance or validate Windows system-audio capture. Median FPS means 1,000 divided by the median frame interval.
+
+The previous one-program shader prototype took approximately 45.6 s to show its first scene on the Windows test system and was not shipped. This release compiles sector-specific programs and composites them separately.
+
+All seven world shaders and the cross-world aperture also passed the included GLES replay. Nine automated logic tests passed on Windows.
