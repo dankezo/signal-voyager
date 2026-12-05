@@ -7,7 +7,7 @@ const fragment=`#version 300 es
 precision highp float;
 in vec2 uv;out vec4 frag;
 uniform vec2 resolution;
-uniform float seconds,distance,drive,pulse,energy,mid,treble,variantKey,originKey,transition;
+uniform float seconds,distance,drive,pulse,beatAge,phraseAge,strike,arc,energy,mid,treble,variantKey,originKey,transition;
 float variant;
 uniform int sector,originSector,tier;
 uniform vec3 accent;
@@ -138,25 +138,62 @@ vec3 orbit(vec2 p){
   return bg+vec3(.034,.037,.060)*exp(-length(p-vec2(-.51,.37))*2.);
 }
 ${root.VoyagerDimensions?.glsl || ''}
+${root.VoyagerAnomaly?.glsl || ''}
+vec3 worldRender(int scene,vec2 p,vec3 ray){
+  if(scene==0)return crystal(p,ray);
+  if(scene==1)return nebula(p,ray);
+  if(scene==2)return orbit(p);
+  if(scene==3)return mirrorRift(p,ray);
+  if(scene==4)return gravityWell(p,ray);
+  if(scene==5)return fractalGate(p,ray);
+  return phaseGarden(p,ray);
+}
 void main(){
   variant=variantKey;
   vec2 p=uv*2.-1.;p.x*=resolution.x/max(1.,resolution.y);
-  vec2 o=p;p=spin(sin(seconds*.14)*.058)*p;
-  vec3 ray=normalize(vec3(p.x+.07*sin(seconds*.16),p.y+.03,1.51));
-  int scene=sector;float boundary=0.;
+  vec2 o=p;
+  p=spin(sin(seconds*.128)*.047+sin(seconds*.19)*arc*.018)*p;
+  float ringTravel=beatAge*1.19;
+  vec2 wakePivot=vec2(-.08,.11);
+  vec2 wake=p-wakePivot;
+  float wakeRadius=length(wake);
+  float impulse=exp(-pow((wakeRadius-ringTravel)*11.,2.))*exp(-beatAge*2.75)*pulse;
+  p+=normalize(wake+vec2(.0001))*impulse*(tier==0?.037:.074);
+  vec3 ray=normalize(vec3(p.x+.055*sin(seconds*.16),p.y+.031,1.51));
+  int scene=sector;
+  float boundary=0.;
   if(transition<.998){
-    float edge=transition*1.82-.43;
-    float w=length(o*.72)+.12*noise3(vec3(p*2.,.45+variant))-.09*p.y;
+    float edge=transition*2.28-.43;
+    float w=length(o*.70)+.19*noise3(vec3(p*2.,.45+variant))-.11*p.y;
+    w+=.05*sin(6.*atan(p.y,p.x)+transition*2.3);
     if(w>edge){scene=originSector;variant=originKey;}
-    boundary=exp(-abs(w-edge)*31.)*.21*sin(transition*PI);
+    boundary=exp(-abs(w-edge)*27.)*.24*sin(transition*PI);
   }
-  vec3 color;
-  if(scene==0) color=crystal(p,ray);
-  else if(scene==1) color=nebula(p,ray);
-  else if(scene==2) color=orbit(p);
-  else if(scene==3) color=mirrorRift(p,ray);
-  else if(scene==4) color=gravityWell(p,ray);
-  else color=fractalGate(p,ray);
+  vec3 color=worldRender(scene,p,ray);
+  // A strong beat group opens a finite rift, with an alternate world rendered only
+  // behind its aperture. Bending influence travels locally, never a full-screen flash.
+  if(transition>.93&&phraseAge>.075&&phraseAge<2.21&&strike>.48){
+    float progress=smoothstep(.07,.32,phraseAge)*(1.-smoothstep(1.01,2.20,phraseAge));
+    vec2 door=vec2(.17*cos(variant*.7),.20+.11*sin(seconds*.087));
+    vec2 dp=p-door;
+    float d=anomalyContour(dp,.04+progress*(.46+.21*strike),seconds*.28);
+    float a=atan(dp.y,dp.x);
+    float fringe=progress*exp(-abs(d)*40.)*(.55+.45*pow(.5+.5*cos(a*17.+seconds*1.7),2.));
+    if(d<.013&&progress>.035){
+      float primaryKey=variant;
+      int next=(sector+3+int(mod(variant,3.)))%7;
+      variant=primaryKey+91.;
+      vec2 aperture=spin(.09+progress*.17)*dp*(1.16+.21*arc)+door*.43;
+      vec3 otherRay=normalize(vec3(aperture.x,aperture.y+.03,1.58));
+      vec3 inside=worldRender(next,aperture,otherRay);
+      color=mix(color,inside*(.76+.13*progress),1.-smoothstep(-.013,.013,d));
+      variant=primaryKey;
+    }
+    vec3 spectral=sgPrism(.27*sin(a*1.7+seconds*.38)+.25);
+    color+=spectral*fringe*(.29+.22*strike);
+    color+=accent*progress*exp(-abs(d-.067)*19.)*.091;
+  }
+  color+=mix(vec3(.31,.62,.88),accent,.52)*impulse*.16;
   float angle=atan(p.y,p.x),radius=length(p),cell=angle*127.;
   float lane=h2(vec2(floor(cell),variant));
   float dart=fract(radius*(.29+lane*.26)-distance*(.025+.022*lane)+lane);

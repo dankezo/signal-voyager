@@ -1,16 +1,17 @@
-✔ Silent fallback does not fabricate audio (6.290625ms)
-✔ Host input clamps real stereo data and expires old packets (3.168411ms)
-✔ Built-in demo generates PCM and pause stops analysis (661.050947ms)
-✔ Ship is a deterministic, volumetric original mesh (66.104484ms)
-✔ Silence coasts without fabricated beats (4.48094ms)
-✔ Known 120 BPM bass pulses produce onsets, tempo and thrust (13.995879ms)
-✔ Manual selection starts then completes transition (0.854734ms)
-✔ Rear chase is critically damped and ignores impulsive kick zoom (2.227926ms)
-ℹ tests 8
+✔ Silent fallback does not fabricate audio (4.344717ms)
+✔ Host input clamps real stereo data and expires old packets (2.129884ms)
+✔ Built-in demo generates PCM and pause stops analysis (694.208719ms)
+✔ Ship is a deterministic, volumetric original mesh (49.334239ms)
+✔ Silence coasts without fabricated beats (4.75415ms)
+✔ Known 120 BPM bass pulses produce onsets, tempo and thrust (20.472428ms)
+✔ Manual selection starts then completes transition (0.872708ms)
+✔ Rear chase is critically damped and ignores impulsive kick zoom (2.75458ms)
+✔ Dwell can be extended and never cuts before the configured time (9.1861ms)
+ℹ tests 9
 ℹ suites 0
-ℹ pass 8
+ℹ pass 9
 ℹ fail 0
 ℹ cancelled 0
 ℹ skipped 0
 ℹ todo 0
-ℹ duration_ms 839.473025
+ℹ duration_ms 838.275454

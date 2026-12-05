@@ -1,6 +1,6 @@
 ## A procedural 3D flight, piloted by sound
 
-VEIL‑09 is a real 3D mesh built from code. Six distinct worlds include Mirror Rift, Gravity Well, and Fractal Gate. The new damped camera follows from behind; kick transients energize the engines without snapping the view.
+VEIL‑09 is a real 3D mesh built from code. Seven distinct worlds include Mirror Rift, Gravity Well, Fractal Gate and Phase Garden. The stabilized rear camera frames the ship smaller and lower. Bass hits bend the local scene, and groups of beats can open apertures into other sectors. Auto dwells for 20 seconds by default (adjustable to 240 seconds; musical accents can affect the precise transition time).
 
 - **Windows x64:** Extract `Signal-Voyager-v0.1.0-Windows-x64.zip` and run `Signal-Voyager.exe`. Keep the companion files alongside it. F11 toggles fullscreen; Esc exits fullscreen. Microsoft WebView2 Runtime is required.
 - **Browser / Wallpaper Engine:** Use `Signal-Voyager-v0.1.0-web.zip`. Open `index.html` locally, or import that file as a Web wallpaper in Wallpaper Engine. The standalone EXE and regular browsers use Demo audio or a local audio file. The installed Wallpaper Engine app has not been tested.

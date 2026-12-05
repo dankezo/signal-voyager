@@ -1,6 +1,7 @@
-{"gl": "llvmpipe (LLVM 19.1.7, 256 bits)", "size": [1280, 800], "colors": 58140, "seconds": 0.312, "mode": "crystal", "triangles": 1726, "errors": []}
-{"gl": "llvmpipe (LLVM 19.1.7, 256 bits)", "size": [1280, 800], "colors": 93622, "seconds": 0.386, "mode": "nebula", "triangles": 1726, "errors": []}
-{"gl": "llvmpipe (LLVM 19.1.7, 256 bits)", "size": [1280, 800], "colors": 44817, "seconds": 0.189, "mode": "orbit", "triangles": 1726, "errors": []}
-{"gl": "llvmpipe (LLVM 19.1.7, 256 bits)", "size": [1280, 800], "colors": 57485, "seconds": 0.286, "mode": "rift", "triangles": 1726, "errors": []}
-{"gl": "llvmpipe (LLVM 19.1.7, 256 bits)", "size": [1280, 800], "colors": 88688, "seconds": 0.275, "mode": "well", "triangles": 1726, "errors": []}
-{"gl": "llvmpipe (LLVM 19.1.7, 256 bits)", "size": [1280, 800], "colors": 64122, "seconds": 0.223, "mode": "gate", "triangles": 1726, "errors": []}
+{"gl": "llvmpipe (LLVM 19.1.7, 256 bits)", "size": [1280, 800], "colors": 58259, "seconds": 0.582, "mode": "crystal", "triangles": 1726, "errors": []}
+{"gl": "llvmpipe (LLVM 19.1.7, 256 bits)", "size": [1280, 800], "colors": 95498, "seconds": 0.314, "mode": "nebula", "triangles": 1726, "errors": []}
+{"gl": "llvmpipe (LLVM 19.1.7, 256 bits)", "size": [1280, 800], "colors": 45628, "seconds": 0.342, "mode": "orbit", "triangles": 1726, "errors": []}
+{"gl": "llvmpipe (LLVM 19.1.7, 256 bits)", "size": [1280, 800], "colors": 85242, "seconds": 0.384, "mode": "rift", "triangles": 1726, "errors": []}
+{"gl": "llvmpipe (LLVM 19.1.7, 256 bits)", "size": [1280, 800], "colors": 134535, "seconds": 0.339, "mode": "well", "triangles": 1726, "errors": []}
+{"gl": "llvmpipe (LLVM 19.1.7, 256 bits)", "size": [1280, 800], "colors": 58272, "seconds": 0.26, "mode": "gate", "triangles": 1726, "errors": []}
+{"gl": "llvmpipe (LLVM 19.1.7, 256 bits)", "size": [1280, 800], "colors": 89416, "seconds": 0.344, "mode": "garden", "triangles": 1726, "errors": []}

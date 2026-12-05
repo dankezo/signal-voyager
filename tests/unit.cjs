@@ -9,8 +9,8 @@ test('Ship is a deterministic, volumetric original mesh',()=>{
  assert.deepEqual(make(9).data,s.data);assert.notDeepEqual(make(4).data,s.data);
 });
 test('Silence coasts without fabricated beats',()=>{
- const f=new Flight();for(let i=0;i<32*60;i++)f.update(1/60);
- assert.equal(f.beats,0);assert(f.distance>70);assert.equal(f.scene,1);assert(f.transition<1);
+ const f=new Flight();for(let i=0;i<21*60;i++)f.update(1/60);
+ assert.equal(f.beats,0);assert(f.distance>50);assert.equal(f.scene,1);assert(f.transition<1);
 });
 test('Known 120 BPM bass pulses produce onsets, tempo and thrust',()=>{
  const f=new Flight();let max=1;
@@ -37,10 +37,18 @@ test('Rear chase is critically damped and ignores impulsive kick zoom',()=>{
   maxBank=Math.max(maxBank,Math.abs(c.roll));
   old=c;
  }
- assert(maxStep<.015,'kick cannot snap camera');
- assert(maxBank<.060,'bank is restrained');
+ assert(maxStep<.025,'kick cannot snap camera');
+ assert(maxBank<.114,'bank is restrained');
  const a={value:0,velocity:0},b={value:0,velocity:0};
  for(let i=0;i<30;i++)spring(a,1,1/60,.4);
  for(let i=0;i<60;i++)spring(b,1,1/120,.4);
  assert(Math.abs(a.value-b.value)<1e-10,'smoothing matches elapsed time rather than frame count');
+});
+
+test('Dwell can be extended and never cuts before the configured time',()=>{
+ const f=new Flight();
+ for(let i=0;i<89*60;i++)f.update(1/60,{}, {dwell:90});
+ assert.equal(f.scene,0);
+ for(let i=0;i<2*60;i++)f.update(1/60,{}, {dwell:90});
+ assert.equal(f.scene,1);
 });

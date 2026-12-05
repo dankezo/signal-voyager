@@ -88,13 +88,13 @@ draw(data["init"])
 if data.get("movie"):
     import subprocess
     with subprocess.Popen(["ffmpeg","-y","-loglevel","error","-f","rawvideo","-pixel_format","rgb24","-video_size",f"{W}x{H}",
-        "-framerate","24","-i","pipe:0","-c:v","libx264","-preset","fast","-crf","21","-pix_fmt","yuv420p","-movflags","+faststart",sys.argv[2]],stdin=subprocess.PIPE) as enc:
+        "-framerate",str(data.get("movieFPS",24)),"-i","pipe:0","-c:v","libx264","-preset","fast","-crf","21","-pix_fmt","yuv420p","-movflags","+faststart",sys.argv[2]],stdin=subprocess.PIPE) as enc:
         for frame in data["frames"]:
             draw(frame)
             enc.stdin.write(picture().tobytes())
         enc.stdin.close()
         if enc.wait()!=0: raise RuntimeError("ffmpeg failed")
-    print(json.dumps({"frames":len(data["frames"]),"fps":24,"size":[W,H],"errors":notes,"mode":"cinematic fixture","seconds":round(time.monotonic()-start,3)}))
+    print(json.dumps({"frames":len(data["frames"]),"fps":data.get("movieFPS",24),"size":[W,H],"errors":notes,"mode":"cinematic fixture","seconds":round(time.monotonic()-start,3)}))
 else:
     draw(data["frames"])
     img=picture();img.save(sys.argv[2],quality=94)

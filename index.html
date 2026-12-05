@@ -9,6 +9,7 @@
 <script defer src="flight.js"></script>
 <script defer src="ship.js"></script>
 <script defer src="dimensions.js"></script>
+<script defer src="anomaly.js"></script>
 <script defer src="universe.js"></script>
 <script defer src="audio.js"></script>
 <script defer src="cockpit.js"></script>
@@ -58,7 +59,8 @@
  <div class="drawer-head"><div><p class="eyebrow">FLIGHT DECK</p><h2 id="settings-title">Cockpit settings</h2></div><button class="close" id="close-settings" type="button" aria-label="Close settings">×</button></div>
  <div class="drawer-scroll">
  <fieldset><legend>Flight configuration</legend>
-   <label>Flight route <select id="scene-setting"><option value="auto">Auto rotate</option><option value="crystal">Crystal fields</option><option value="nebula">Nebula passage</option><option value="orbit">Orbital drift</option><option value="rift">Mirror rift</option><option value="well">Gravity well</option><option value="gate">Fractal gate</option></select></label>
+   <label>Flight route <select id="scene-setting"><option value="auto">Auto rotate</option><option value="crystal">Crystal fields</option><option value="nebula">Nebula passage</option><option value="orbit">Orbital drift</option><option value="rift">Mirror rift</option><option value="well">Gravity well</option><option value="gate">Fractal gate</option><option value="garden">Phase garden</option></select></label>
+   <label for="dwell-setting">Time per world <output id="dwell-value"></output></label><input id="dwell-setting" type="range" min="20" max="240" step="5" value="20"><small class="dwell-hint">Minimum in Auto; waits briefly for a musical accent.</small>
    <label>Accent color <input id="accent-setting" type="color" value="#84ffe0"></label>
    <label>Variation <output id="variant-value"></output></label><input type="range" aria-label="Variation" id="variant-setting" min="0" max="19" step="1" value="0">
    <label>Audio sensitivity <output id="sensitivity-value"></output></label><input type="range" aria-label="Audio sensitivity" id="sensitivity-setting" min=".35" max="2.2" step=".05" value="1">

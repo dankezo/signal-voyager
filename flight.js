@@ -5,10 +5,10 @@
   const lerp=(a,b,t)=>a+(b-a)*t;
   const smooth=(a,b,dt,tau)=>lerp(a,b,1-Math.exp(-dt/tau));
   const median=arr=>{if(!arr.length)return 0;const s=arr.slice().sort((x,y)=>x-y);return s[s.length>>1];};
-  const order=['crystal','nebula','orbit','rift','well','gate'];
+  const order=['crystal','nebula','orbit','rift','well','gate','garden'];
   class Flight {
     constructor(){
-      this.t=0;this.distance=0;this.phase=0;this.warp=1;this.pulse=0;
+      this.t=0;this.distance=0;this.phase=0;this.warp=1;this.pulse=0;this.downbeat=-99;this.strike=0;this.arc=.0;
       this.bass=0;this.driveBass=0;this.mid=0;this.high=0;this.energy=0;
       this.floor=.016;this.env=.0;this.previous=null;this.fluxMean=.01;this.deviation=.012;
       this.beats=0;this.lastBeat=-99;this.periods=[];this.bpm=0;
@@ -70,6 +70,7 @@
         if(this.periods.length>=4) this.bpm=Math.round(60/median(this.periods));
         this.lastBeat=this.t;
         this.beats++;
+        if(this.beats%4===1||this.t-this.downbeat>3.8){this.downbeat=this.t;this.strike=clamp(.42+3.1*flux+1.5*bassFlux,.44,1); }
         this.pulse=clamp(.45+3.6*flux+1.4*bassFlux,.43,1);
         this.history.push([this.t,this.pulse]);if(this.history.length>32)this.history.shift();
       }
@@ -78,14 +79,16 @@
       this.deviation=smooth(this.deviation,Math.min(.035,dev),dt,1.7);
       this.pulse*=Math.exp(-dt*4.6);
       const since=this.t-this.lastCue, bars=this.beats-this.lastCueBeat;
-      const newPhrase=active&&since>15&&bars>=12&&this.onset&&
-        (Math.abs(this.section-this.sectionSlow)>.15||since>34);
-      const idleJourney=since>31&&(!active||this.energy<.10);
-      const longLeg=since>48&&active&&this.energy>.15;
+      const dwell=clamp(settings.dwell??20,20,240);
+      const newPhrase=active&&since>=dwell&&bars>=4&&this.onset&&
+        (this.beats%4===1||Math.abs(this.section-this.sectionSlow)>.14||since>dwell+1.1);
+      const idleJourney=since>=dwell&&(!active||this.energy<.10);
+      const longLeg=since>=dwell+2.4&&active;
       if(requested<0 && (newPhrase||idleJourney||longLeg)) this.change((this.scene+1)%order.length,true);
       this.transition=Math.min(1,this.transition+dt/3.25);
       const reduced=!!settings.reduced, inspect=!!settings.inspect;
       this.driveBass=smooth(this.driveBass,this.bass,dt,.44);
+      this.arc=smooth(this.arc,.55*this.mid+.35*this.energy+.10*this.high,dt,.62);
       const speedTarget=1 + this.driveBass*.72+this.energy*.46+this.pulse*(reduced?.08:.35);
       this.warp=smooth(this.warp,speedTarget,dt,speedTarget>this.warp?.34:.84);
       this.distance+=dt*this.warp*(reduced?1.11:2.78)*(inspect?.16:1);
@@ -120,20 +123,21 @@
       const blend=clamp(spring(this.modes,this.inspect?1:0,dt,.46));
       if(this.inspect&&!(opt.dragging||opt.reduced)) this.orbit+=dt*.32;
       const motion=opt.reduced?.24:1, travel=f.distance||0;
-      const side=spring(this.side,Math.sin(travel*.062)*.34*motion,dt,.43);
-      const rise=spring(this.rise,Math.sin(travel*.073+.4)*.12*motion,dt,.37);
+      const bearing=Math.sin(travel*.075)*(.46+.45*(f.arc||0))+Math.sin(travel*.127-1.1)*.12;
+      const side=spring(this.side,bearing*motion,dt,.52);
+      const rise=spring(this.rise,Math.sin(travel*.097+.4)*(.17+.15*(f.arc||0))*motion,dt,.49);
       const inertia=spring(this.inertia,(f.warp-1)*.25,dt,.52);
       const desired=this.inspect?this.orbit+(opt.turn||0):.10+side*.11;
       const near=Math.atan2(Math.sin(desired-this.az.value),Math.cos(desired-this.az.value));
       const angle=spring(this.az,this.az.value+near,dt,this.inspect?.33:.43);
-      const radius=lerp(opt.portrait?23:16.0,opt.portrait?19.8:15.,blend);
+      const radius=lerp(opt.portrait?25.5:19.45,opt.portrait?19.8:15.,blend);
       const body=[side*(1-blend),rise*(1-blend),inertia*(1-blend)];
       const pitch=lerp(.268,.30+clamp(opt.tilt||0,-.55,.94)*.58,blend);
-      const eye=[Math.sin(angle)*radius+body[0]*.73,radius*pitch+body[1]*.71,
+      const eye=[Math.sin(angle)*radius+body[0]*.73,radius*pitch+body[1]*.64,
         -Math.cos(angle)*radius+body[2]*.70];
-      const aim=[body[0],lerp(.96,.1,blend)+body[1],lerp(1.45,0,blend)+body[2]];
+      const aim=[body[0],lerp(opt.portrait?2.8:2.63,.23,blend)+body[1],lerp(1.36,0,blend)+body[2]];
       return {eye,aim,body,blend,pitch:Math.cos(travel*.077)*.024*motion*(1-blend),
-        yaw:(-.035+side*.12)*(1-blend),roll:(side*.054+Math.sin(travel*.104)*.027*motion)*(1-blend)};
+        yaw:(-.022+side*.167)*(1-blend),roll:(side*.086+Math.sin(travel*.104)*.047*motion)*(1-blend)};
     }
   }
   const api={Flight,ChaseCamera,order,clamp,smooth,spring};

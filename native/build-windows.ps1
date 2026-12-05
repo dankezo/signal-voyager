@@ -51,7 +51,9 @@ try {
 $assetNames = @('index.html','cockpit.css','flight.js','ship.js','universe.js','audio.js','cockpit.js','renderer.js')
 $indexPath = Join-Path $root 'index.html'
 $index = Get-Content -Raw -LiteralPath $indexPath
-if ($index -match 'src="(?:\./)?dimensions\.js"') { $assetNames += 'dimensions.js' }
+foreach ($layer in @('dimensions.js','anomaly.js')) {
+    if ($index.Contains($layer)) { $assetNames += $layer }
+}
 foreach ($name in $assetNames) {
     $file = Join-Path $root $name
     if (!(Test-Path -LiteralPath $file -PathType Leaf)) { throw "Required renderer file not found: $name" }

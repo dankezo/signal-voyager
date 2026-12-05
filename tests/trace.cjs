@@ -1,6 +1,6 @@
 /* Run app renderer against a recording WebGL interface, then replay on OpenGL ES 3. */
 const fs=require('node:fs'),vm=require('node:vm'),path=require('node:path');
-const movie=process.argv[3]==='movie';
+const movie=process.argv[3]==='movie', movieFPS=60;
 const dims=movie?[960,600]:(process.argv[3]==='portrait'?[390,844]:[1280,800]);
 const mode=process.argv[2]||'crystal',inspect=process.argv[3]==='inspect';
 const vals={
@@ -40,27 +40,27 @@ const gl=new Proxy(vals,{get(o,k){
  };
 }});
 const window={VoyagerUI:{settings:{scene:mode,quality:'auto',inspect,variant:9}},VoyagerAudio:{
- sample(){if(!movie)return {available:false,bins:[]};
- const t=(tick-2)/24, tap=Math.exp(-30*((t%0.5+0.5)%0.5));
+ sample(){if(!movie&&process.argv[3]!=='beat')return {available:false,bins:[]};
+ const t=(tick-2)/(movie?movieFPS:60), tap=Math.exp(-30*((t%0.5+0.5)%0.5));
  return {available:true,kind:'cinematic-fixture',bins:Array.from({length:64},(_,i)=>.02+tap*(i<9?.85:i<28?.15:.07))};}},
  addEventListener(k,f){cb[k]=f;},dispatchEvent(e){events.push(e.detail);}};
 const canvas={clientWidth:dims[0],clientHeight:dims[1],getContext(){return gl},addEventListener(k,f){cb[k]=f;},after(){}};
 const context=vm.createContext({window,document:{getElementById(){return canvas},createElement(){return {setAttribute(){},style:{}}}},matchMedia(){return {matches:false};},
  requestAnimationFrame(f){pending=f;return ++tick;},cancelAnimationFrame(){},devicePixelRatio:1,console,CustomEvent:class{constructor(name,options){this.name=name;this.detail=options.detail;}}});
-for(const name of ['flight','ship','dimensions','universe','renderer']){
+for(const name of ['flight','ship','dimensions','anomaly','universe','renderer']){
   let txt=fs.readFileSync(path.join(__dirname,'..',name+'.js'),'utf8');
   vm.runInContext(txt+'\n'+(name==='renderer'?'':'this.Voyager'+name[0].toUpperCase()+name.slice(1)+'=window.Voyager'+name[0].toUpperCase()+name.slice(1)+';'),context,{filename:name+'.js'});
 }
 const init=log;
-for(let i=0;i<=(movie?239:251);i++){
+for(let i=0;i<=(movie?599:251);i++){
  log=[];
- if(movie&&i===60)cb['voyager:settings']({detail:{scene:'rift'}});
- if(movie&&i===135)cb['voyager:settings']({detail:{scene:'well'}});
- if(movie&&i===194)cb['voyager:settings']({detail:{inspect:true}});
- pending(i*1000/(movie?24:60));
+ if(movie&&i===137)cb['voyager:settings']({detail:{scene:'rift'}});
+ if(movie&&i===326)cb['voyager:settings']({detail:{scene:'well'}});
+ if(movie&&i===464)cb['voyager:settings']({detail:{scene:'garden'}});
+ pending(i*1000/(movie?movieFPS:60));
  if(movie||[0,1,251].includes(i))frames.push(log);
 }
 if(!window.Voyager?.rendered)throw Error('Renderer not active');
-console.log(JSON.stringify({init,frames:movie?frames:[...frames[0],...frames[1],...frames[2]],movie:movie,
+console.log(JSON.stringify({init,frames:movie?frames:[...frames[0],...frames[1],...frames[2]],movie:movie,movieFPS,
  meta:{mode,inspect,events:events.slice(-3),...window.Voyager}}));
 

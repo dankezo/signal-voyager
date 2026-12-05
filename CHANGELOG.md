@@ -3,9 +3,9 @@
 ## 0.1.0
 
 - Original VEIL‑09 spacecraft generated from 3D lofts, wing plates, and separate twin-engine meshes.
-- Six procedural sectors, a damped chase camera that stays behind the ship, and a drag-to-orbit inspection view.
+- Seven procedural sectors, beat ripples and cross-world apertures, a damped lower chase composition that stays behind the ship, and a drag-to-orbit inspection view.
 - Local audio import, synthesized demo, and optional Wallpaper Engine audio/track metadata adapter.
-- Audio-driven thrust and scene pacing, plus a silence-safe autopilot.
+- Audio-driven thrust and scene pacing, plus a silence-safe autopilot with configurable 20–240-second dwell.
 - Scenic mode, quality and palette controls, and locally stored cockpit widgets.
 - Portable Windows x64 application and a separate web download; no runtime CDN dependencies.
 

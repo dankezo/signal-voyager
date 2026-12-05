@@ -192,7 +192,7 @@ void main(){vec2 p=(gl_PointCoord-.5)*2.;float r=dot(p,p);float a=(exp(-r*14.)*.
       gl.bindFramebuffer(gl.FRAMEBUFFER,frame);gl.viewport(0,0,sw,sh);gl.disable(gl.DEPTH_TEST);gl.disable(gl.BLEND);
       gl.useProgram(sky.p);gl.bindVertexArray(blank);
       gl.uniform2f(sky.u.resolution,sw,sh);
-      for(const [k,x] of Object.entries({seconds:f.t,distance:f.distance,drive:f.warp,pulse:f.pulse,energy:f.energy,mid:f.mid,treble:f.high,variantKey:optVariant+f.journey*127,originKey:optVariant+f.fromJourney*127,transition:f.transition}))
+      for(const [k,x] of Object.entries({seconds:f.t,distance:f.distance,drive:f.warp,pulse:f.pulse,beatAge:Math.min(99,f.t-f.lastBeat),phraseAge:Math.min(99,f.t-f.downbeat),strike:f.strike,arc:f.arc,energy:f.energy,mid:f.mid,treble:f.high,variantKey:optVariant+f.journey*127,originKey:optVariant+f.fromJourney*127,transition:f.transition}))
         if(sky.u[k])gl.uniform1f(sky.u[k],x);
       gl.uniform3fv(sky.u.accent,accent);
       for(const [k,x] of Object.entries({sector:f.scene,originSector:f.from,tier}))gl.uniform1i(sky.u[k],x);
@@ -212,18 +212,18 @@ void main(){vec2 p=(gl_PointCoord-.5)*2.;float r=dot(p,p);float a=(exp(-r*14.)*.
       gl.useProgram(ship.p);gl.bindVertexArray(shipVao);
       gl.uniformMatrix4fv(ship.u.model,false,model);gl.uniformMatrix4fv(ship.u.viewProjection,false,vp);
       gl.uniform3fv(ship.u.eye,eye);gl.uniform3fv(ship.u.accent,accent);gl.uniform1f(ship.u.thrust,.12+thrust);
-      const light=[[.29,.48,.56],[.50,.26,.56],[.54,.49,.39],[.25,.51,.67],[.58,.27,.34],[.48,.33,.65]];
+      const light=[[.29,.48,.56],[.50,.26,.56],[.54,.49,.39],[.25,.51,.67],[.58,.27,.34],[.48,.33,.65],[.29,.41,.81]];
       const fade=f.transition*f.transition*(3-2*f.transition);
       const a=light[f.from]||light[0],b=light[f.scene]||light[0];
       gl.uniform3fv(ship.u.ambiance,a.map((x,i)=>x+(b[i]-x)*fade));
       gl.drawArrays(gl.TRIANGLES,0,m.triangles*3);
       if(settings.trails!==false&&blend<.995){
-        let count=0,total=tier===0?15:29;const stream=3.95+thrust*4.7;
+        let count=0,total=tier===0?15:29;const stream=3.55+thrust*6.8;
         for(const j of m.jets){
           for(let i=0;i<total;i++){
             const u=(i/total+.42*f.distance/stream)%1, phase=i*17.69+f.t*.72;
-            const spread=.015+.32*u*u;
-            const strength=(1-blend)*(1-u)**1.75*(.32+thrust*.43)*(.75+.25*Math.sin(phase));
+            const spread=.018+.39*u*u;
+            const strength=(1-blend)*(1-u)**1.75*(.32+thrust*.56)*(.75+.25*Math.sin(phase));
             const off=count*5;
             jetsData.set([j[0]+Math.cos(phase)*spread+.17*u*Math.sin(travel*.67-u*4.5),
               j[1]+Math.sin(phase)*spread,j[2]-.12-u*stream,strength,.36*u],off);count++;
