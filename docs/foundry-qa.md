@@ -21,3 +21,9 @@ These are reproducible fixture results, not a general music benchmark. The in-ap
 The included software GLES replay exercised all six scenes, a route portal, and a separate beat pulse in Signal Foundry. The route portal opens only for a sector change; live transients perturb the scene in place. DOM and pointer tests cover widget editing, resize, keyboard control, cancellation and layout persistence. These checks do not modify the Windows desktop.
 
 Open/close-to-tray and still-picture capture are native. No background change is performed by test or at installation. The desktop command is deliberately limited to obtaining and restoring a compatible existing Picture wallpaper after explicit interaction.
+
+## Windows release gate
+
+The first, heavier Foundry shader lost its WebGL context within roughly 0.07 s on the test Windows 11 machine (AMD Radeon 780M, WebView2 158.0.4370.45). The release uses the lighter analytic chamber from the start instead. Its strict smoke checked the app's own clock in addition to browser frame callbacks. The app advanced from 0.45 to 4.47 s, stayed WebGL-healthy, and the 640 x 400 offscreen compositor sample had p95 frame interval 16.8 ms. This is not a general Windows performance guarantee.
+
+An extended native instrumentation run with matching runtime assets exercised the built-in synthesized audio and manually selected Foundry -> Rift -> Foundry. The app advanced from 0.78 to 32.87 s with 1,922 active updates, detected 50 onsets at an estimated 95 BPM, and rendered both portals with no context loss or recovery. It also verified tray hide/suspend/reopen, widget keyboard movement and lock, and scenic capture in memory. It did not write Windows wallpaper settings or test the installed Wallpaper Engine host. The recording does not assess all six scenes on this GPU, full-screen endurance, or onset accuracy across arbitrary music.

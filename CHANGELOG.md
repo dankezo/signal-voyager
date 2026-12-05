@@ -2,8 +2,8 @@
 
 ## 0.1.1 — Signal Foundry
 
-- Replace planetary routes with six abstract worlds. Signal Foundry is the default, with a suspended 3D lattice and a bass-driven geometry wave.
-- Add faster actual PCM bass sensing for local music and the demo. Keep the existing stereo-spectrum fallback for Wallpaper Engine.
+- Replace planetary routes with six abstract worlds. Signal Foundry is the default, with repeating drive rings, deep rails, and a kick-driven wave that runs down the chamber.
+- Add faster actual PCM bass sensing for local music and the demo. Separate kick, sustained bass, mids and treble into motion envelopes instead of mapping them to a single volume slider. Keep the stereo-spectrum fallback for Wallpaper Engine.
 - Edit, drag, resize and lock movable widgets. Closing the Windows app moves it to the notification area; Exit shuts it down.
 - Add an explicitly confirmed static desktop picture action with guarded restore; animated desktop import remains separate.
 

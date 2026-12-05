@@ -9,6 +9,7 @@ in vec2 uv;out vec4 frag;
 uniform vec2 resolution;
 uniform float seconds,distance,drive,pulse,kick,beatSerial,beatAge,phraseAge,strike,arc,energy,mid,treble,variantKey,originKey,transition;
 float variant;
+uniform float motionBass,motionMid,motionSpark;
 uniform int tier,alternateView;
 uniform vec2 portalCenter;
 uniform float portalAmount;
@@ -120,7 +121,11 @@ ${root.VoyagerAnomaly?.glsl || ''}
 ${root.VoyagerMatrix?.glsl || ''}
 vec3 worldRender(vec2 p,vec3 ray){
   #if VOYAGER_WORLD == 0
-    return matrixWorld(p,ray);
+    #if VOYAGER_LITE == 1
+      return matrixLite(p,ray);
+    #else
+      return matrixWorld(p,ray);
+    #endif
   #elif VOYAGER_WORLD == 1
     return crystal(p,ray);
   #elif VOYAGER_WORLD == 2
@@ -158,14 +163,14 @@ void main(){
   color+=vec3(h(vec3(gl_FragCoord.xy,variant))-.49)*.006;
   frag=vec4(pow(tonemap(max(color,0.)),vec3(.4545)),1.);
 }`;
-const fragmentFor=id=>fragment.replace('#version 300 es','#version 300 es\n#define VOYAGER_WORLD '+id);
+const fragmentFor=(id,lite=false)=>fragment.replace('#version 300 es','#version 300 es\n#define VOYAGER_WORLD '+id+'\n#define VOYAGER_LITE '+(lite?1:0));
 const composite=`#version 300 es
 precision highp float;
 in vec2 uv;out vec4 frag;
 uniform sampler2D frameImage,alternateImage;
 uniform vec2 aspectScale;
 uniform vec3 edgeColor;
-uniform float stage,age,flow,thrust,detail,flightFx;
+uniform float stage,age,flow,thrust,detail,flightFx,spark;
 uniform vec2 texel;
 uniform int blendMode;
 float hash(vec2 x){return fract(sin(dot(x,vec2(127.1,311.7)))*43758.5453123);}
@@ -228,7 +233,7 @@ void main(){
  }
  if(flightFx>.001){
    float mot=streaks(p,65.,5.3,1.)*.40+streaks(p*vec2(.92,1.13),47.,10.1,.58)*.36;
-   mot*=flightFx*(.77+.49*thrust);
+   mot*=flightFx*(.77+.49*thrust+.38*spark);
    c+=mix(vec3(.53,.73,.92),edgeColor,.42)*mot;
  }
  frag=vec4(clamp(c,0.,1.),1.);

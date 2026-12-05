@@ -58,7 +58,7 @@ void main(){
 `;
 (function(){
   'use strict';
-  const canvas=document.getElementById('flight-canvas');
+  let canvas=document.getElementById('flight-canvas');
   const display=window.VoyagerUI?.settings || {};
   const reduced=matchMedia('(prefers-reduced-motion: reduce)');
   let settings={scene:'auto',accent:[.38,.85,.80],variant:9,sensitivity:1,quality:'auto',trails:true,
@@ -81,19 +81,21 @@ void main(){
     camera.drag=[e.clientX,e.clientY];
     canvas.setPointerCapture?.(e.pointerId);
   }
-  canvas.addEventListener('pointerdown',onpointer);
-  canvas.addEventListener('pointermove',e=>{
-    if(!camera.drag) return;
-    camera.turn+=(e.clientX-camera.drag[0])*.009;
-    camera.tilt=Math.min(.94,Math.max(-.55,camera.tilt+(camera.drag[1]-e.clientY)*.008));
-    camera.drag=[e.clientX,e.clientY];drawOnce=true;
-  });
-  for(const k of ['pointerup','pointercancel','lostpointercapture']) canvas.addEventListener(k,()=>{camera.drag=null;});
+  function bindPointer(target){
+    target.addEventListener('pointerdown',onpointer);
+    target.addEventListener('pointermove',e=>{
+      if(!camera.drag) return;
+      camera.turn+=(e.clientX-camera.drag[0])*.009;
+      camera.tilt=Math.min(.94,Math.max(-.55,camera.tilt+(camera.drag[1]-e.clientY)*.008));
+      camera.drag=[e.clientX,e.clientY];drawOnce=true;
+    });
+    for(const k of ['pointerup','pointercancel','lostpointercapture']) target.addEventListener(k,()=>{camera.drag=null;});
+  }
   const canvasError=document.createElement('div');
   canvasError.setAttribute('role','alert');canvasError.hidden=true;
   canvasError.style.cssText='position:fixed;z-index:10;inset:auto 15% 20%;padding:1em;background:#101c30;color:white;font:15px system-ui';
   canvas.after(canvasError);
-  let raf=0, context=null;
+  let raf=0, context=null, losses=0, recoverTimer=null;
   function init(){
     if(raf)cancelAnimationFrame(raf);
     let gl=canvas.getContext('webgl2',{alpha:false,depth:true,antialias:true,powerPreference:'default'});
@@ -125,7 +127,7 @@ void main(){
       if(skies.has(id))return skies.get(id);
       if(failed.has(id))return null;
       try{
-        if(!pending.has(id)) pending.set(id,beginProgram(VoyagerUniverse.vertex,VoyagerUniverse.fragmentFor(id)));
+        if(!pending.has(id)) pending.set(id,beginProgram(VoyagerUniverse.vertex,VoyagerUniverse.fragmentFor(id,true)));
         const job=pending.get(id);
         if(parallel&&!gl.getProgramParameter(job.p,parallel.COMPLETION_STATUS_KHR))return null;
         const ready=finishProgram(job);pending.delete(id);skies.set(id,ready);return ready;
@@ -169,9 +171,9 @@ void main(){
       return {frame,color,w:0,h:0};
     }
     const primary=target(),secondary=target();
-    let m=null,variant=-1, sw=0,sh=0, scale=.57, fps=60,fpsClock=0, frames=0, budget=1.6;
+    let m=null,variant=-1, sw=0,sh=0, scale=losses?.34:.43, fps=60,fpsClock=0, frames=0, budget=7.0;
     let last=0, lastBroadcast=-1, lastShipPos=[0,0,0], showing=0, fromView=0;
-    let fadeIn=1, sceneKey=0, fromKey=0, warm=1, warmAfter=3.7, compileSince=null;
+    let fadeIn=1, sceneKey=0, fromKey=0, warm=1, warmAfter=6.7, compileSince=null;
     const jetsData=new Float32Array(30*2*5);
     const mtx=(a,b)=>{const out=new Float32Array(16);for(let j=0;j<4;j++)for(let i=0;i<4;i++){
       out[j*4+i]=a[i]*b[j*4]+a[4+i]*b[j*4+1]+a[8+i]*b[j*4+2]+a[12+i]*b[j*4+3];
@@ -216,7 +218,7 @@ void main(){
       gl.useProgram(sky.p);gl.bindVertexArray(blank);
       gl.uniform2f(sky.u.resolution,width,height);
       for(const [k,x] of Object.entries({seconds:f.t,distance:f.distance,pulse:f.pulse,kick:f.kick,beatSerial:f.beats,
-        beatAge:Math.min(99,f.t-f.lastBeat),arc:f.arc,mid:f.mid,treble:f.high,variantKey:opts.key,portalAmount:opts.amount||0})){
+        beatAge:Math.min(99,f.t-f.lastBeat),arc:f.arc,mid:f.layers.mid,treble:f.layers.treble,motionBass:f.layers.bass,motionMid:f.layers.mid,motionSpark:f.layers.spark,variantKey:opts.key,portalAmount:opts.amount||0})){
         if(sky.u[k]!=null) gl.uniform1f(sky.u[k],x);
       }
       if(sky.u.portalCenter!=null)gl.uniform2f(sky.u.portalCenter,opts.door?.[0]||0,opts.door?.[1]||0);
@@ -245,20 +247,21 @@ void main(){
           fps=frames/fpsClock;fpsClock=0;frames=0;
           if(!high&&!isLow&&secs>budget){
             if(fps<42)scale=Math.max(.33,scale-.065);
-            else if(fps>56)scale=Math.min(.70,scale+.016);
+            else if(fps>56)scale=Math.min(losses?.42:.69,scale+.019);
             budget=secs+2.0;
           }
         }
       }
-      if(high) scale=.89;
-      else if(isLow)scale=.48;
+      if(losses)scale=Math.min(scale,.42);
+      else if(high&&f.t>4.5)scale=.87;
+      else if(isLow)scale=.43;
       else scale=Math.min(.70,scale);
-      const tier=high?2:isLow||scale<.54?0:1, {w,h,d}=resize(tier);
+      const tier=losses?0:high&&f.t>4.5?2:isLow||scale<.53?0:1, {w,h,d}=resize(tier);
       const audio=window.VoyagerAudio?.sample(secs)||{available:false,bins:[]};
       f.update(paused?0:rawDt,audio,settings);
       const aspect=w/h, accent=settings.accent||[.38,.85,.8], optVariant=Math.max(0,Math.min(999,Number(settings.variant??9)));
       if(optVariant!==variant)shipMesh(optVariant);
-      const thrust=Math.min(1,f.kick*.91+f.pulse*.37+f.bass*.46+f.energy*.17);
+      const thrust=Math.min(1,f.layers.kick*.95+f.pulse*.31+f.layers.bass*.44+f.energy*.16);
       const intended=sectorProgram(f.scene);
       let sky=sectorProgram(showing);
       if(!sky){
@@ -292,7 +295,7 @@ void main(){
       gl.uniform3fv(composite.u.edgeColor,accent);
       gl.uniform1f(composite.u.stage,fadeIn);gl.uniform1f(composite.u.age,f.t);
       gl.uniform1i(composite.u.blendMode,mode);
-      gl.uniform1f(composite.u.flow,f.distance);gl.uniform1f(composite.u.thrust,thrust);
+      gl.uniform1f(composite.u.flow,f.distance);gl.uniform1f(composite.u.thrust,thrust);gl.uniform1f(composite.u.spark,Math.min(1,f.layers.spark+.22*f.layers.treble));
       gl.uniform1f(composite.u.flightFx,settings.inspect?0:(settings.reduced?.20:1));
       gl.uniform1f(composite.u.detail,tier===0?.35:1);
       gl.uniform2f(composite.u.texel,1/sw,1/sh);
@@ -361,15 +364,34 @@ void main(){
           bins:audio.bins,bpm:f.bpm,title:audio.title||'',source:audio.kind||'',available:audio.available,
           quality:settings.quality,drawScale:scale,paused,inspect,ready:true});
       }
-      window.Voyager={rendered:true,triangles:m.triangles,parts:m.chunks,sector:showing,fromSector:fromView,portal:mode===1,
+      window.Voyager={rendered:true,rendererHealthy:true,gpuRecovery:losses,motion:{kick:f.layers.kick,bass:f.layers.bass,mid:f.layers.mid,treble:f.layers.treble,spark:f.layers.spark},triangles:m.triangles,parts:m.chunks,sector:showing,fromSector:fromView,portal:mode===1,
         seconds:f.t,distance:f.distance,beats:f.beats,drive:f.warp,thrust,scale,sceneResolution:[sw,sh],canvasResolution:[w,h],
         camera:eye,shipPosition:lastShipPos,inspect};
     }
     raf=requestAnimationFrame(render);
   }
-  canvas.addEventListener('webglcontextlost',e=>{e.preventDefault();cancelAnimationFrame(raf);
-    canvasError.hidden=false;canvasError.textContent='Recovering the graphics context…';});
-  canvas.addEventListener('webglcontextrestored',init);
+  function bindContext(target){
+    bindPointer(target);
+    target.addEventListener('webglcontextlost',e=>{
+      e.preventDefault(); if(target!==canvas)return;
+      cancelAnimationFrame(raf);losses++;
+      if(window.Voyager)window.Voyager={...window.Voyager,rendererHealthy:false,rendered:false,gpuRecovery:losses};
+      canvasError.hidden=false;canvasError.textContent='Recovering graphics in a lighter mode...';
+      clearTimeout(recoverTimer);
+      if(losses>2){canvasError.textContent='The GPU stopped rendering. Reopen Signal Voyager to retry.';return;}
+      const oldContext=context;
+      recoverTimer=setTimeout(()=>{
+        if(target!==canvas||!oldContext?.isContextLost())return;
+        const fresh=target.cloneNode(false);
+        target.replaceWith(fresh);canvas=fresh;camera.drag=null;bindContext(fresh);init();
+      },900);
+    });
+    target.addEventListener('webglcontextrestored',()=>{
+      if(target!==canvas||losses>2)return;
+      clearTimeout(recoverTimer);init();
+    });
+  }
+  bindContext(canvas);
   window.addEventListener('resize',()=>{drawOnce=true;});
   init();
 })();

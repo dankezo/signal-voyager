@@ -62,7 +62,7 @@ vec3 mxHousing(vec3 q,vec3 n,float d,float z0,float tierSeed){
   float slots=pow(.5+.5*cos(th*125.6637+.23*sin(uv.y*.57)),8.);
   float saddle=step(.27,cos(th*25.1327));
   float mainRail=1.-smoothstep(.009,.037,abs(fract(th*4.0+.023)-.5));
-  float chamber=mix(.24,1.,smoothstep(.05,.38,cos(q.z*.043+variant*.028)));
+  float chamber=mix(.24,1.,smoothstep(.05,.38,cos(q.z*.043+variant*.028+motionMid*.80)));
   float inlays=pow(.5+.5*cos(q.z*.107+th*12.5663),4.);
   float floorMask=smoothstep(-.27,-.11,-n.y), overhead=smoothstep(.12,.29,n.y);
   float surge=mxEnvelope(q.z-z0);
@@ -91,13 +91,13 @@ vec2 mxStation(vec2 xy, float id, float z, float w, float seed, float slot){
   vec2 e=xy/vec2(17.9,10.7);
   float r=length(e);
   float a=atan(e.y,e.x);
-  float turn=.12*cos(id*.49)+.18*sin(seconds*.047+.32*id)+w*.16;
+  float turn=.12*cos(id*.49)+.18*sin(seconds*.047+.32*id)+w*.16+motionMid*.115*sin(id*.81);
   float fold=a+turn;
   float rotor=sin(fold*(slot<.31?5.:8.)+r*(5.6+4.6*slot));
   float idle=pow(.5+.5*cos(a*3.+id*.66),3.);
   rotor+=.23*idle;
   float turbine=smoothstep(.08,.42,rotor);
-  float aperture=.47+.22*seed+w*.14;
+  float aperture=.47+.22*seed+w*.14+motionBass*.090;
   float flange=1.-smoothstep(.898,.966,r);
   float arm=(.91-.095*turbine-r)*(.17+.21*slot);
   float v=r-aperture+arm;
@@ -114,6 +114,35 @@ vec2 mxStation(vec2 xy, float id, float z, float w, float seed, float slot){
   return vec2(structure,lip*(.73+.27*notch));
 }
 
+vec3 matrixLite(vec2 p,vec3 ray){
+  // Original procedural safety renderer. Analytical shell and fewer stations.
+  float z=mod(distance,16384.);
+  vec3 ro=vec3(.12*sin(z*.041),0.,z);
+  vec2 span=vec2(19.8,11.6);
+  float wall=mxCylinder(ro,ray,span),far=185.;
+  float end=min(wall,far);
+  vec3 q=ro+ray*end;
+  float angle=atan(q.y/span.y,q.x/span.x);
+  float rail=pow(.5+.5*cos(angle*8.),25.);
+  float crossRib=pow(.5+.5*cos(q.z*.38),14.);
+  float wave=mxEnvelope(q.z-z);
+  vec3 mint=mix(vec3(.11,.40,.48),accent,.35),bronze=vec3(.64,.24,.07);
+  vec3 mist=vec3(.009,.019,.039)+mint*.093*exp(-length(p)*2.);
+  vec3 c=mix(vec3(.018,.032,.054)+mint*(.14*rail+.089*crossRib+.35*rail*wave),mist,1.-exp(-end*.015));
+  float cell=floor(z/19.);
+  for(int i=0;i<9;i++){
+     float station=(cell+float(i))*19.+13., t=(station-z)/ray.z;
+     if(t<.7||t>end)continue;
+     vec2 x=(ro.xy+ray.xy*t)/span;
+     float a=atan(x.y,x.x),r=length(x),h=mxEnvelope(station-z);
+     float vane=.52+.44*sin(a*5.0+r*13.+station*.053+motionMid*.85);
+     float rim=1.-smoothstep(.017,.063,abs(r-.5-.17*vane-h*.14-motionBass*.08));
+     vec3 light=mix(mint,bronze,pow(vane,3.));
+     c+=light*rim*(.23+.68*h+motionSpark*.12)*exp(-t*.013);
+     if(r>.70+.12*vane+h*.1){c=mix(c,light*.18+vec3(.020,.039,.049),.74*exp(-t*.012));break;}
+  }
+  return c;
+}
 vec3 matrixWorld(vec2 p,vec3 ray){
   float z=mod(distance,16384.);
   vec3 ro=vec3(.30*sin(z*.041),.16*cos(z*.049),z);
@@ -207,7 +236,7 @@ vec3 matrixWorld(vec2 p,vec3 ray){
   // not literal star sprites. All fade at the vanishing point.
   float lines=pow(.5+.5*cos(atan(p.y,p.x)*14.+.7*sin(z*.035)),14.);
   float opening=exp(-length(p*vec2(.81,1.53))*2.95);
-  vec3 bloom=signal*lines*opening*(.031+.072*airy);
+  vec3 bloom=signal*lines*opening*(.031+.072*airy+motionSpark*.115);
   return color+core+bloom;
 }
 `;

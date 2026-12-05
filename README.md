@@ -20,7 +20,9 @@ A procedural 3D spacecraft, VEIL‑09, flies through six abstract procedural sec
 - **Inspect ship** (I) lets you drag to orbit the real mesh. Return to flight for the stabilized behind-the-ship camera.
 - **Scenic** (H) hides the HUD. Settings controls route, time per world (20 seconds by default; 20–240 seconds), palette, variation, quality, trails and sensitivity.
 
-No playback has to be active. Without a signal the ship cruises and changes sectors at a relaxed pace. The chase camera uses critically damped motion, and fast audio transients animate the engines and send a local ripple through the scene without jolting the camera. Sector changes use a gradual, layered iris portal. The next world is visible through the lens before it fills the view. Beats never open unsolicited portals. With music, adaptive spectral flux and a minimum beat interval drive engine thrust; a slower energy envelope and phrase-length gate govern when automatic sector transitions are eligible. It is not a chord recognizer, a strict BPM grid, or a guaranteed chorus detector.
+No playback has to be active. Without a signal the ship cruises and changes sectors at a relaxed pace. The chase camera uses critically damped motion, and fast audio transients animate the engines and send a local ripple through the scene without jolting the camera. Sector changes use a gradual, layered iris portal. The next world is visible through the lens before it fills the view. Beats never open unsolicited portals. With music, adaptive spectral flux and a minimum beat interval drive engine thrust; a slower energy envelope and phrase-length gate govern when automatic sector transitions are eligible. The Foundry separates motion into independent lanes: kick transients travel along the structure and push the engines; sustained bass moves apertures; mids twist vanes; treble adds wake light and sparks. These are band envelopes, not separated vocal, drum, or instrument stems.
+
+It is not a chord recognizer, a strict BPM grid, or a guaranteed chorus detector.
 
 ## Desktop cockpit
 

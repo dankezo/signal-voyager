@@ -58,3 +58,16 @@ test('The current atlas starts in Signal Matrix and never routes to a planet',()
  assert.equal(order[0],'matrix');
  assert.deepEqual([...order],['matrix','crystal','rift','gate','garden','nebula']);
 });
+const {MotionLanes}=require('../flight.js');
+test('Motion layers respond separately to bass, mid, treble and kick',()=>{
+ const band=(l,r)=>({available:true,bins:Array.from({length:64},(_,i)=>i>=l&&i<r?.83:0)});
+ const run=(source)=>{const lanes=new MotionLanes();for(let i=0;i<80;i++)lanes.update(1/60,source,0);return lanes;};
+ const b=run(band(4,15));assert(b.bass>.50);assert.equal(b.mid+b.treble+b.spark+b.kick,0);
+ const m=run(band(24,42));assert(m.mid>.60);assert.equal(m.bass+m.treble+m.spark+m.kick,0);
+ const s=run(band(51,61));assert(s.treble>.60);assert.equal(s.bass+s.mid+s.spark+s.kick,0);
+ const lanes=run(band(0,0));lanes.update(1/60,band(51,61),0);
+ assert(lanes.spark>.75);assert.equal(lanes.bass+lanes.mid+lanes.kick,0);
+ const sparkle=lanes.spark;lanes.update(.12,band(51,61),0);assert(lanes.spark<sparkle);
+ const k=run(band(0,0));k.update(1/60,band(0,0),.8);
+ assert.equal(k.kick,.8);assert.equal(k.bass+k.mid+k.treble+k.spark,0);
+});

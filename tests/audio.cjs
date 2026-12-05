@@ -99,3 +99,19 @@ test('Float dB spectrum preserves attack contrast and reports silence as zero',a
  assert.ok(reads(-40)<reads(-18)&&reads(-18)<1);
  assert.equal(reads(4),1);
 });
+test('Logged FFT bins from low, mid and high tones route to different motion lanes',async()=>{
+ const {MotionLanes}=require('../flight.js'), {audio,pcm,db}=load(false);
+ await audio.file({name:'band-routing.wav'});
+ function run(hz){
+  pcm(tone(hz,.46));
+  const spectrum=new Float32Array(1024).fill(-110), k=Math.round(hz*2048/rate);
+  spectrum[k-1]=-35;spectrum[k]=-18;spectrum[k+1]=-35;db(spectrum);
+  const lane=new MotionLanes();
+  for(let i=0;i<90;i++)lane.update(1/60,audio.sample(),0);
+  return lane;
+ }
+ const low=run(76), mid=run(746), high=run(3300); console.log(JSON.stringify({low,mid,high}));
+ assert(low.bass>.3 && low.mid<.04 && low.treble<.04);
+ assert(mid.mid>.10 && mid.bass<.01 && mid.treble<.01);
+ assert(high.treble>.10 && high.bass<.01 && high.mid<.01);
+});

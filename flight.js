@@ -6,6 +6,29 @@
   const smooth=(a,b,dt,tau)=>lerp(a,b,1-Math.exp(-dt/tau));
   const median=arr=>{if(!arr.length)return 0;const s=arr.slice().sort((x,y)=>x-y);return s[s.length>>1];};
   const order=['matrix','crystal','rift','gate','garden','nebula'];
+  // Local-audio motion lanes. These are bands/envelopes, not isolated instruments.
+  class MotionLanes {
+    constructor(){this.kick=0;this.bass=0;this.mid=0;this.treble=0;this.spark=0;this.highPrior=null;}
+    update(dt,source,kick){
+      const bins=source.available?(source.bins||[]):[];
+      const sumBand=(lo,hi)=>{
+        const a=Math.floor(lo*bins.length),b=Math.ceil(hi*bins.length);
+        let energy=0;for(let i=a;i<b;i++)energy+=clamp(bins[i])**2;
+        return Math.sqrt(energy/Math.max(1,b-a));
+      };
+      const low=sumBand(.025,.30),middle=sumBand(.31,.73),upper=sumBand(.74,.992);
+      const lowSignal=Number.isFinite(source.kickLevel)&&source.available?
+        Math.max(low*.68,clamp(source.kickLevel*2.4)):low;
+      const transient=this.highPrior===null?0:Math.max(0,upper-this.highPrior);
+      this.highPrior=source.available?upper:null;
+      this.kick=clamp(kick);
+      this.bass=smooth(this.bass,lowSignal,dt,.54);
+      this.mid=smooth(this.mid,middle,dt,.33);
+      this.treble=smooth(this.treble,upper,dt,.135);
+      this.spark=Math.max(this.spark*Math.exp(-dt*8),clamp(transient*3.85));
+      return this;
+    }
+  }
   class Flight {
     constructor(){
       this.t=0;this.distance=0;this.phase=0;this.warp=1.26;this.pulse=0;this.downbeat=-99;this.strike=0;this.arc=.0;
@@ -14,7 +37,7 @@
       this.beats=0;this.lastBeat=-99;this.periods=[];this.bpm=0;
       this.age=0;this.lastCue=0;this.lastCueBeat=0;this.section=0;this.sectionSlow=0;this.kick=0;this.kickFast=0;this.kickSlow=0;this.kickNoise=.018;this.kickPrior=null;
       this.scene=0;this.from=0;this.journey=0;this.fromJourney=0;this.transition=1;this.mode='auto';this.available=false;
-      this.kind='idle';this.history=[];this.onset=false;
+      this.kind='idle';this.history=[];this.onset=false;this.layers=new MotionLanes();
     }
     update(dt,source={},settings={}){
       dt=clamp(dt,0,.085);this.t+=dt;this.age+=dt;
@@ -94,6 +117,7 @@
       this.deviation=smooth(this.deviation,Math.min(.035,dev),dt,1.7);
       this.pulse*=Math.exp(-dt*4.6);
       this.kick*=Math.exp(-dt*7.6);
+      this.layers.update(dt,source,this.kick);
       const since=this.t-this.lastCue, bars=this.beats-this.lastCueBeat;
       const dwell=clamp(settings.dwell??20,20,240);
       const newPhrase=active&&since>=dwell&&bars>=4&&this.onset&&
@@ -156,6 +180,6 @@
         yaw:(-.022+side*.167)*(1-blend),roll:(side*.086+Math.sin(travel*.104)*.047*motion)*(1-blend)};
     }
   }
-  const api={Flight,ChaseCamera,order,clamp,smooth,spring};
+  const api={Flight,MotionLanes,ChaseCamera,order,clamp,smooth,spring};
   if(typeof module!=='undefined')module.exports=api;if(root)root.VoyagerFlight=api;
 })(typeof window!=='undefined'?window:null);

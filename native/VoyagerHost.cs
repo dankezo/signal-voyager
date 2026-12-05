@@ -497,22 +497,25 @@ namespace SignalVoyager.Native
                 for (int attempt = 0; attempt < 24; attempt++)
                 {
                     value = await web.CoreWebView2.ExecuteScriptAsync(
-                        "(() => { const v=window.Voyager;const c=document.getElementById('flight-canvas');return {title:document.title,webgl2:!!(c&&c.getContext('webgl2')),ready:!!(v&&v.rendered),triangles:v&&v.triangles||0,scene:v&&v.sector,canvas:[c&&c.width,c&&c.height]};})()");
-                    if (value.Contains("\"ready\":true")) break;
+                        "(() => { const v=window.Voyager;const c=document.getElementById('flight-canvas');const gl=c&&c.getContext('webgl2');return {title:document.title,webgl2:!!gl,contextLost:!!(gl&&gl.isContextLost()),ready:!!(v&&v.rendered),flightSeconds:v&&v.seconds||0,triangles:v&&v.triangles||0,scene:v&&v.sector,canvas:[c&&c.width,c&&c.height]};})()");
+                    if (value.Contains("\"ready\":true") && value.Contains("\"webgl2\":true") &&
+                        value.Contains("\"contextLost\":false")) break;
                     await Task.Delay(400);
                 }
-                bool passed = !String.IsNullOrEmpty(value) && value.Contains("\"ready\":true") && value.Contains("\"webgl2\":true");
+                bool passed = !String.IsNullOrEmpty(value) && value.Contains("\"ready\":true") && value.Contains("\"webgl2\":true") && value.Contains("\"contextLost\":false");
                 string performance = "null";
                 if (passed)
                 {
                     await web.CoreWebView2.ExecuteScriptAsync(
-                        "(() => {const a=[];let first=-1,last=-1;window.__voyagerNativeQA=null;const tick=t=>{if(first<0) first=t;if(last>=0)a.push(t-last);last=t;if(t-first<4000)requestAnimationFrame(tick);else{const s=[...a].sort((x,y)=>x-y),q=p=>s[Math.max(0,Math.ceil(p*s.length)-1)];window.__voyagerNativeQA={frames:a.length,medianFps:1000/q(.5),medianMs:q(.5),p95Ms:q(.95),worstMs:q(1),viewport:[innerWidth,innerHeight],visibility:document.visibilityState,focused:document.hasFocus(),mode:'default rear view, automated offscreen'};}};requestAnimationFrame(tick);})()");
+                        "(() => {const a=[], flightBefore=window.Voyager?.seconds||0;let first=-1,last=-1;window.__voyagerNativeQA=null;const tick=t=>{if(first<0) first=t;if(last>=0)a.push(t-last);last=t;if(t-first<4000)requestAnimationFrame(tick);else{const s=[...a].sort((x,y)=>x-y),q=p=>s[Math.max(0,Math.ceil(p*s.length)-1)];const flightAfter=window.Voyager?.seconds||0,gl=document.getElementById('flight-canvas')?.getContext('webgl2'),webglHealthy=!!(gl&&!gl.isContextLost());window.__voyagerNativeQA={frames:a.length,flightBefore,flightAfter,flightAdvanced:flightAfter-flightBefore>.35,webglHealthy,medianFps:1000/q(.5),medianMs:q(.5),p95Ms:q(.95),worstMs:q(1),viewport:[innerWidth,innerHeight],visibility:document.visibilityState,focused:document.hasFocus(),mode:'default rear view, automated offscreen'};}};requestAnimationFrame(tick);})()");
                     for (int attempt = 0; attempt < 15; attempt++)
                     {
                         await Task.Delay(500);
                         performance = await web.CoreWebView2.ExecuteScriptAsync("window.__voyagerNativeQA");
                         if (!String.IsNullOrEmpty(performance) && performance != "null") break;
                     }
+                    passed = !String.IsNullOrEmpty(performance) && performance.Contains("\"flightAdvanced\":true") &&
+                        performance.Contains("\"webglHealthy\":true");
                 }
                 File.WriteAllText(smokeReport,
                     "{\"result\":\"" + (passed ? "pass" : "fail") + "\",\"runtime\":" +
