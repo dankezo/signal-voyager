@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.1.1 — Signal Foundry
+
+- Replace planetary routes with six abstract worlds. Signal Foundry is the default, with a suspended 3D lattice and a bass-driven geometry wave.
+- Add faster actual PCM bass sensing for local music and the demo. Keep the existing stereo-spectrum fallback for Wallpaper Engine.
+- Edit, drag, resize and lock movable widgets. Closing the Windows app moves it to the notification area; Exit shuts it down.
+- Add an explicitly confirmed static desktop picture action with guarded restore; animated desktop import remains separate.
+
 ## 0.1.0
 
 - Original VEIL‑09 spacecraft generated from 3D lofts, wing plates, and separate twin-engine meshes.

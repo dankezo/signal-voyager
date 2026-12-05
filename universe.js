@@ -7,7 +7,7 @@ const fragment=`#version 300 es
 precision highp float;
 in vec2 uv;out vec4 frag;
 uniform vec2 resolution;
-uniform float seconds,distance,drive,pulse,beatAge,phraseAge,strike,arc,energy,mid,treble,variantKey,originKey,transition;
+uniform float seconds,distance,drive,pulse,kick,beatSerial,beatAge,phraseAge,strike,arc,energy,mid,treble,variantKey,originKey,transition;
 float variant;
 uniform int tier,alternateView;
 uniform vec2 portalCenter;
@@ -115,47 +115,22 @@ vec3 nebula(vec2 p,vec3 ray){
   }
   return c*trans+orb;
 }
-vec3 orbit(vec2 p){
-  vec3 bg=starSky(p,vec3(.004,.010,.027));
-  vec2 center=vec2(.42+sin(seconds*.03+variant*.13)*.15,.12+sin(seconds*.038)*.038);
-  vec2 q=p-center;float rr=.465;
-  float r=length(q), r2=dot(q,q);
-  float limb=exp(-max(0.,r-rr)*54.)*.16;bg+=vec3(.085,.36,.66)*limb;
-  vec2 ruv=spin(.27)*q;vec2 disk=ruv/vec2(1.,.27);float ring=length(disk);
-  float ringShape=smoothstep(.58,.61,ring)*(1.-smoothstep(1.08,1.105,ring));
-  float ridges=.31+.45*noise3(vec3(ring*41.,0.,variant))+.21*sin(ring*99.);
-  float cleared=1.-.9*exp(-pow((ring-.81)*100.,2.));
-  vec3 rings=mix(vec3(.34,.25,.17),vec3(.81,.62,.39),.61+.32*sin(ring*31.));
-  rings*=.24+.72*smoothstep(-.79,.36,ruv.x);float rrAlpha=ringShape*cleared*ridges;
-  bg=mix(bg,rings,rrAlpha);
-  if(r<rr){
-    vec3 n=vec3(q/rr,sqrt(1.-r2/(rr*rr)));
-    float illum=max(0.,dot(n,normalize(vec3(-.72,.59,.28))));
-    float ridge=fb(n*vec3(8.,3.4,7.6)+vec3(variant,.04*seconds,0.));
-    float clouds=.48+.43*sin((n.y+ridge*.19)*33.+variant*.77);
-    vec3 sphere=mix(vec3(.10,.23,.34),vec3(.59,.37,.245),.38+.36*clouds)*(.02+pow(illum,.55)*.95);
-    sphere+=pow(1.-n.z,3.)*vec3(.22,.59,.79)*(.16+.6*illum);
-    bg=ruv.y>0.?sphere:mix(sphere,bg,rrAlpha*smoothstep(-.009,.009,-ruv.y));
-  }
-  return bg+vec3(.034,.037,.060)*exp(-length(p-vec2(-.51,.37))*2.);
-}
 ${root.VoyagerDimensions?.glsl || ''}
 ${root.VoyagerAnomaly?.glsl || ''}
+${root.VoyagerMatrix?.glsl || ''}
 vec3 worldRender(vec2 p,vec3 ray){
   #if VOYAGER_WORLD == 0
-    return crystal(p,ray);
+    return matrixWorld(p,ray);
   #elif VOYAGER_WORLD == 1
-    return nebula(p,ray);
+    return crystal(p,ray);
   #elif VOYAGER_WORLD == 2
-    return orbit(p);
-  #elif VOYAGER_WORLD == 3
     return mirrorRift(p,ray);
-  #elif VOYAGER_WORLD == 4
-    return gravityWell(p,ray);
-  #elif VOYAGER_WORLD == 5
+  #elif VOYAGER_WORLD == 3
     return fractalGate(p,ray);
-  #else
+  #elif VOYAGER_WORLD == 4
     return phaseGarden(p,ray);
+  #else
+    return nebula(p,ray);
   #endif
 }
 void main(){
@@ -165,7 +140,7 @@ void main(){
   p=spin(sin(seconds*.128)*.047+sin(seconds*.19)*arc*.018)*p;
   float ringTravel=beatAge*1.19;
   vec2 wake=p-vec2(-.08,.11);
-  float impulse=exp(-pow((length(wake)-ringTravel)*11.,2.))*exp(-beatAge*2.75)*pulse;
+  float impulse=exp(-pow((length(wake)-ringTravel)*11.,2.))*exp(-beatAge*2.9)*max(kick*.84,pulse*.52);
   p+=normalize(wake+vec2(.0001))*impulse*(tier==0?.037:.074);
   if(alternateView!=0){
     p=spin(.09+portalAmount*.17)*(p-portalCenter)*(1.16+.21*arc)+portalCenter*.43;
@@ -188,9 +163,9 @@ const composite=`#version 300 es
 precision highp float;
 in vec2 uv;out vec4 frag;
 uniform sampler2D frameImage,alternateImage;
-uniform vec2 aspectScale,door;
+uniform vec2 aspectScale;
 uniform vec3 edgeColor;
-uniform float stage,age,key,weight,strike,flow,thrust,detail,flightFx;
+uniform float stage,age,flow,thrust,detail,flightFx;
 uniform vec2 texel;
 uniform int blendMode;
 float hash(vec2 x){return fract(sin(dot(x,vec2(127.1,311.7)))*43758.5453123);}
@@ -220,22 +195,36 @@ void main(){
  }
  vec2 p=(uv*2.-1.)*aspectScale;
  if(blendMode==1){
-   float w=length(p*.70)+.19*noise(p*2.+key*.071)-.11*p.y;
-   w+=.05*sin(6.*atan(p.y,p.x)+stage*2.3);
-   float edge=stage*2.28-.43;
-   float slice=smoothstep(-.045,.045,w-edge);
-   if(slice>.002)c=mix(c,texture(alternateImage,uv).rgb,slice);
-   c+=edgeColor*exp(-abs(w-edge)*27.)*.19*sin(stage*3.14159);
- }else if(blendMode==2){
-   vec2 q=p-door;float a=atan(q.y,q.x);
-   float wrinkle=.058*cos(5.*a+age*.28)+.027*sin(11.*a-age*.476)+.015*cos(23.*a+age*.151);
-   float d=length(q*vec2(.93,1.17))-(.04+weight*(.46+.21*strike))*(1.+wrinkle);
-   if(d<.014)c=mix(c,texture(alternateImage,uv).rgb*(.87+.11*weight),1.-smoothstep(-.014,.014,d));
-   float fringe=weight*exp(-abs(d)*40.)*(.55+.45*pow(.5+.5*cos(a*17.+age*1.7),2.));
-   c+=prism(.27*sin(a*1.7+age*.38)+.25)*fringe*(.22+.19*strike);
-   c+=edgeColor*weight*exp(-abs(d-.067)*19.)*.079;
-   float cut=exp(-abs(d)*91.)*weight*(.49+.40*pow(.5+.5*sin(a*21.+age*.73),6.));
-   c+=mix(vec3(.48,.37,.27),edgeColor,.57)*cut*.32;
+   // A route transition is a physical-looking iris, never a beat popup.
+   // Radius eases continuously from off-screen point to fully beyond the frame.
+   vec2 q=p-vec2(.035,.14);
+   float theta=atan(q.y,q.x),ringR=length(q*vec2(.94,1.10));
+   float opening=smoothstep(.027,.984,stage);
+   float horizon=length(aspectScale*vec2(.94,1.10))+.30;
+   float radius=mix(-.16,horizon,opening);
+   float field=.042*cos(8.*theta+age*.35)+.018*sin(21.*theta-age*.41);
+   float edge=ringR-radius-field*smoothstep(.02,.32,radius);
+   float softness=mix(.105,.062,sin(stage*3.14159));
+   float reveal=1.-smoothstep(-softness,softness,edge);
+   float life=smoothstep(.045,.23,stage)*(1.-smoothstep(.77,.995,stage));
+   vec2 normal=normalize(q+vec2(.0001));
+   float pressure=exp(-abs(edge)*8.7)*life;
+   vec2 shift=normal/aspectScale;
+   vec3 oldWorld=texture(alternateImage,clamp(uv+shift*pressure*.027,0.,1.)).rgb;
+   vec2 bend=vec2(.50,.57)+(uv-vec2(.50,.57))*(1.+.076*life);
+   vec3 newWorld=texture(frameImage,clamp(bend-shift*pressure*.017,0.,1.)).rgb;
+   c=mix(oldWorld,newWorld,reveal);
+   // Three nested gate strata. Segment motion is driven by elapsed route time,
+   // not brightness spikes, so the veil appears to approach the ship.
+   float etched=.48+.52*smoothstep(.57,.86,.5+.5*cos(31.*theta+stage*4.7));
+   float micro=.48+.52*pow(.5+.5*cos(theta*71.-stage*6.3),4.);
+   vec3 copper=vec3(.94,.55,.29);
+   vec3 steel=mix(edgeColor,vec3(.36,.69,1.),.34);
+   float farLid=exp(-abs(edge+.106)*22.)*.34*micro;
+   float nearLid=exp(-abs(edge-.090)*44.)*.36*etched;
+   float rim=exp(-abs(edge)*64.)*(.53+.36*etched);
+   float corona=exp(-abs(edge)*7.4)*(.16+.10*micro);
+   c+=life*(steel*(farLid+rim*.47+corona)+copper*(nearLid+rim*.18));
  }
  if(flightFx>.001){
    float mot=streaks(p,65.,5.3,1.)*.40+streaks(p*vec2(.92,1.13),47.,10.1,.58)*.36;

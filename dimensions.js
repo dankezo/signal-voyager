@@ -146,73 +146,7 @@ vec3 mirrorRift(vec2 p,vec3 ray){
   return result+nearCurtains*.73;
 }
 
-vec3 gravityWell(vec2 p,vec3 ray){
-  vec2 center=vec2(.34+.08*sin(seconds*.041+variant*.20),.31+.032*sin(seconds*.057));
-  vec2 q=p-center;
-  float r=max(.001,length(q));
-  vec2 radial=q/r;
-  float ang=atan(q.y,q.x);
-  float jitter=.025*sin(seconds*.015+variant*.25);
-  float eventHorizon=.280;
-  // A stylized lens: offset the direction used to sample the background along the radial.
-  float bend=.079/(r+.080);
-  vec2 warped = center+q-radial*bend;
-  vec3 bg=starSky(warped,vec3(.006,.008,.022));
-  float veil=fb(vec3(warped*.95,1.2+variant*.018));
-  bg+=vec3(.045,.038,.093)*veil*(.20+.37*exp(-r*.67));
-  float aura = exp(-abs(r-.348)*4.7);
-  bg+= vec3(.19,.071,.052)*aura*.36;
-  float logRadius=log(max(.095,r));
-  float whirl=3.*ang+logRadius*(7.2+2.3*energy)-seconds*.28;
-  vec2 swirl=spin(.13+1.06*logRadius)*q;
-  float sheet=exp(-abs(swirl.y)*8.)*.55;
-  float filaments=pow(.5+.5*sin(whirl),4.)*.61+pow(.5+.5*sin(2.*whirl+.77),12.)*.15;
-  float coldWake=smoothstep(.32,.53,r)*(1.-smoothstep(1.01,1.79,r))*filaments;
-  vec3 interference=vec3(.18,.22,.63)*coldWake*(sheet+.39*veil);
-  interference+=vec3(.49,.14,.29)*coldWake*sheet*.28;
-  bg+=interference;
-  vec3 outputColor=bg;
 
-  // Front and back halves with different eclipses around the black silhouette.
-  vec2 d=spin(.24+jitter)*q;
-  float phi=atan(d.y*4.,d.x);
-  vec2 thickD=vec2(d.x,d.y+.043*sin(d.x*3.1));
-  float rad=length(vec2(thickD.x,thickD.y*4.));
-  float rimRad=length(vec2(thickD.x,(thickD.y-.045)*3.6));
-  float band=smoothstep(.39,.45,rad)*(1.-smoothstep(.94,1.14,rad));
-  vec2 spool=vec2(cos(phi-seconds*.031),sin(phi-seconds*.031));
-  float colors=sin(phi*2.+rad*29.-seconds*.32+5.*noise3(vec3(rad*3.,spool*2.0)+variant*.09));
-  float strings=.22+.39*pow(.5+.5*colors,2.);
-  float dust=fb(vec3(rad*13.,spool*3.2)+variant*.11);
-  float wake=exp(-abs(d.y)*13.)*.19;
-  float doppler=.28+.72*smoothstep(-1.15,.47,d.x);
-  vec3 core=mix(vec3(.87,.157,.045),vec3(1.,.69,.29),smoothstep(.31,.8,dust*.7+strings*.45));
-  vec3 disk=core*(.30+strings+.30*dust)*doppler*(.85+.20*energy);
-  float sheetCloud=smoothstep(.38,.47,rimRad)*(1.-smoothstep(.86,1.17,rimRad))*(.24+.76*strings);
-  vec3 mist=vec3(.24,.08,.32)*sheetCloud*dust;
-  outputColor+=disk*(band+wake*smoothstep(.23,.45,rad))*.95+mist*.31;
-
-  float outerArc=.411 + .035*sin(ang*2.-.45)+.017*sin(ang+.21);
-  float innerArc=.324+.017*sin(ang*2.+.5);
-  float caustic=exp(-abs(r-outerArc)*40.);
-  float inner=exp(-abs(r-innerArc)*56.);
-  float arcMask=smoothstep(-.54,.91,sin(ang+.11));
-  float streak=pow(.51+.49*sin(7.*ang-seconds*.31+.4*sin(22.*ang)),2.);
-  vec3 laser=mix(vec3(1.,.28,.08),vec3(1.,.82,.44),.42+.31*sin(ang+.37));
-  outputColor+=laser*(caustic*(.12+.54*arcMask)*(.68+.27*streak)+inner*.26)*(.93+.12*pulse);
-  float front=smoothstep(-.054,-.006,-d.y);
-  float shadow=1.-smoothstep(eventHorizon-.005,eventHorizon+.004,r);
-  vec3 rimDark=vec3(.0016,.0011,.0035)+disk*band*front*.18;
-  outputColor=mix(outputColor,rimDark,shadow);
-  float foreground=front*band;
-  float nearSheet=exp(-abs(d.y+.105-.07*sin(d.x*3.))*15.)*sheetCloud;
-  float depthCut=smoothstep(.06,.72,foreground);
-  outputColor=mix(outputColor,outputColor*.61+disk*.59,shadow*depthCut);
-  outputColor+=disk*nearSheet*(.25+front*.36);
-  outputColor+=laser*pow(.5+.5*sin(whirl*2.),9.)*exp(-abs(r-.38)*16.)*(1.-shadow)*.11;
-  outputColor+=laser*exp(-abs(r-eventHorizon-.007)*125.)*(.12+.25*arcMask);
-  return outputColor;
-}
 
 float dimGateFrames(vec2 p,float scale){
   // The aperture boundary recursively repeats in the stone, not in screen pixels.

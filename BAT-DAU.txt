@@ -1,4 +1,4 @@
-SIGNAL VOYAGER v0.1
+SIGNAL VOYAGER v0.1.1
 Buồng lái desktop theo nhạc
 
 1. Giải nén toàn bộ ZIP.
@@ -14,3 +14,7 @@ Bridge nghe audio hệ thống chỉ hoạt động trong Wallpaper Engine. App 
 
 Tàu và môi trường dựng bằng code. Không phụ thuộc CDN; audio không được upload.
 
+
+Nút X của app đưa Signal Voyager xuống khay Windows cạnh đồng hồ. Nếu chưa thấy icon, bấm dấu ^. Menu Open để hiện lại; Exit để tắt hẳn.
+Edit Layout để kéo và đổi kích thước, Lock để khóa.
+Set Windows wallpaper đặt một ảnh tĩnh của cảnh; chuyển động thật sau icon Desktop vẫn dùng Wallpaper Engine.

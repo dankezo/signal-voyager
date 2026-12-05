@@ -1,0 +1,2 @@
+native/*.cs text eol=crlf
+native/*.txt text eol=crlf

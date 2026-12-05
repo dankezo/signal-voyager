@@ -1,16 +1,42 @@
 (function () {
 'use strict';
-var state={context:null, analyser:null, gains:null, node:null, media:null, element:null, url:null, system:null, systemAt:0, expectedSystem:false, systemTitle:'', title:'', mode:'none', paused:false, frequencies:null};
+var state={context:null, analyser:null, gains:null, node:null, media:null, element:null, url:null, system:null, systemAt:-Infinity, expectedSystem:false, systemTitle:'', title:'', mode:'none', paused:false, frequencies:null, waveAnalyser:null, fullWave:null, kickAnalyser:null, kickWave:null, spans:null};
 var bins=new Float32Array(64);
 function emit(error){window.dispatchEvent(new CustomEvent('voyager:audio',{detail:{title:state.title,mode:state.mode,paused:state.paused,error:error||''}}));}
+function unit(x){return Number.isFinite(x)?Math.max(0,Math.min(1,x)):0;}
+function rms(a){
+ var sum=0;for(var i=0;i<a.length;i++)sum+=a[i]*a[i];return unit(Math.sqrt(sum/a.length));
+}
 function setup(){
  if(state.context)return state.context;
  var Ctx=window.AudioContext||window.webkitAudioContext;
  if(!Ctx)throw Error('Web Audio is not available.');
  var c=new Ctx();state.context=c;
- var a=c.createAnalyser(); a.fftSize=2048; a.smoothingTimeConstant=.6; a.minDecibels=-83; a.maxDecibels=-19;
+ // Short FFT with almost no extra averaging so the flight detector sees onsets.
+ var a=c.createAnalyser();a.fftSize=2048;a.smoothingTimeConstant=.08;
  var g=c.createGain();g.gain.value=.78;g.connect(a);a.connect(c.destination);state.gains=g;state.analyser=a;
- state.frequencies=new Uint8Array(a.frequencyBinCount);
+ state.frequencies=new Float32Array(a.frequencyBinCount);
+ var resolution=c.sampleRate/a.fftSize;
+ state.spans=Array.from({length:bins.length},function(_,i){
+  var lo=Math.max(1,Math.min(a.frequencyBinCount-1,Math.floor(26*Math.pow(260,i/bins.length)/resolution)));
+  var hi=Math.max(lo+1,Math.min(a.frequencyBinCount,Math.ceil(26*Math.pow(260,(i+1)/bins.length)/resolution)));
+  return [lo,hi];
+ });
+ // Parallel sensing only; the four filters never color the audible signal.
+ // AnalyserNode can measure its input without a connection to the output.
+ var low=c.createAnalyser();
+ low.fftSize=Math.max(128,Math.min(4096,Math.pow(2,Math.round(Math.log2(c.sampleRate*.024)))));
+ low.smoothingTimeConstant=0;
+ state.kickAnalyser=low;state.kickWave=new Float32Array(low.fftSize);
+ var wave=c.createAnalyser();wave.fftSize=low.fftSize;g.connect(wave);
+ state.waveAnalyser=wave;state.fullWave=new Float32Array(wave.fftSize);
+ var last=g;
+ [['highpass',34],['highpass',34],['lowpass',145],['lowpass',145]].forEach(function(spec){
+  var f=c.createBiquadFilter();
+  f.type=spec[0];f.frequency.value=spec[1];f.Q.value=-3.0103; // Butterworth Q ~= 0.707 for these filter types.
+  last.connect(f);last=f;
+ });
+ last.connect(low);
  return c;
 }
 function release(){
@@ -34,7 +60,8 @@ function sound(c){
  var noise=7;
  for(var i=0;i<n;i++){
    var t=i/rate, b=t/beat, step=Math.floor(b), index=Math.floor(step/4)%4, q=t-step*beat, eighth=t-Math.floor(b*2)*beat*.5, bar=t-index*4*beat;
-   var kick=.45*Math.sin(tau*(44*q+11*(1-Math.exp(-q*26))))*Math.exp(-q*15);
+   // A quick 127 -> 52 Hz pitch glide leaves a real low-band attack for the sensors.
+   var kick=.52*Math.sin(tau*(52*q+(75/36)*(1-Math.exp(-q*36))))*Math.exp(-q*16)*Math.min(1,q*420);
    var root=notes[index][0], side=1-Math.exp(-q*16);
    var bass=.14*Math.sin(tau*root*.5*t)*(.64+side*.36)*(1-Math.exp(-bar*12))*Math.min(1,(4*beat-bar)*16);
    var pad=0;
@@ -83,15 +110,19 @@ function sample(){
    return {bins:bins,available:true,title:state.title,kind:state.mode};
  }
  if(state.analyser&&!state.paused&&(state.mode==='demo'||state.mode==='file')&&state.context.state==='running'){
-  state.analyser.getByteFrequencyData(state.frequencies);
-  var a=state.frequencies, resolution=state.context.sampleRate/state.analyser.fftSize;
+  state.analyser.getFloatFrequencyData(state.frequencies);
+  var a=state.frequencies, spans=state.spans;
   for(var m=0;m<bins.length;m++){
-   var lo=Math.max(1,Math.floor(26*Math.pow(260,m/bins.length)/resolution));
-   var hi=Math.max(lo+1,Math.min(a.length,Math.ceil(26*Math.pow(260,(m+1)/bins.length)/resolution)));
-   var peak=0;for(var p=lo;p<hi;p++)peak=Math.max(peak,a[p]||0);
-   bins[m]=peak/255;
+   var peak=-Infinity,span=spans[m];
+   for(var p=span[0];p<span[1];p++)peak=Math.max(peak,a[p]);
+   // Fixed reference, not automatic gain: an unchanged tone yields unchanged
+   // readings, quiet material gets usable headroom, and a loud attack still rises.
+   bins[m]=Math.pow(unit((peak+82)/74),1.28);
   }
-  return {bins:bins,available:true,title:state.title,kind:state.mode};
+  state.waveAnalyser.getFloatTimeDomainData(state.fullWave);
+  state.kickAnalyser.getFloatTimeDomainData(state.kickWave);
+  return {bins:bins,available:true,title:state.title,kind:state.mode,
+   rms:rms(state.fullWave),kickLevel:rms(state.kickWave)};
  }
  return {bins:bins,available:false,title:state.title,kind:state.mode};
 }

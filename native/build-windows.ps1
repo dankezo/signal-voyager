@@ -2,7 +2,7 @@
 param(
     [string]$SourceRoot = (Split-Path -Parent $PSScriptRoot),
     [string]$OutputDir = (Join-Path (Split-Path -Parent $PSScriptRoot) 'dist'),
-    [string]$Version = '0.1.0',
+    [string]$Version = '0.1.1',
     [string]$SdkCache = (Join-Path $env:TEMP 'SignalVoyagerNative'),
     [switch]$Package
 )
@@ -51,7 +51,7 @@ try {
 $assetNames = @('index.html','cockpit.css','flight.js','ship.js','universe.js','audio.js','cockpit.js','renderer.js')
 $indexPath = Join-Path $root 'index.html'
 $index = Get-Content -Raw -LiteralPath $indexPath
-foreach ($layer in @('dimensions.js','anomaly.js')) {
+foreach ($layer in @('dimensions.js','anomaly.js','matrix.js')) {
     if ($index.Contains($layer)) { $assetNames += $layer }
 }
 foreach ($name in $assetNames) {

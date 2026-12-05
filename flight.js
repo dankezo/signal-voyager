@@ -5,14 +5,14 @@
   const lerp=(a,b,t)=>a+(b-a)*t;
   const smooth=(a,b,dt,tau)=>lerp(a,b,1-Math.exp(-dt/tau));
   const median=arr=>{if(!arr.length)return 0;const s=arr.slice().sort((x,y)=>x-y);return s[s.length>>1];};
-  const order=['crystal','nebula','orbit','rift','well','gate','garden'];
+  const order=['matrix','crystal','rift','gate','garden','nebula'];
   class Flight {
     constructor(){
       this.t=0;this.distance=0;this.phase=0;this.warp=1.26;this.pulse=0;this.downbeat=-99;this.strike=0;this.arc=.0;
       this.bass=0;this.driveBass=0;this.mid=0;this.high=0;this.energy=0;
       this.floor=.016;this.env=.0;this.previous=null;this.fluxMean=.01;this.deviation=.012;
       this.beats=0;this.lastBeat=-99;this.periods=[];this.bpm=0;
-      this.age=0;this.lastCue=0;this.lastCueBeat=0;this.section=0;this.sectionSlow=0;
+      this.age=0;this.lastCue=0;this.lastCueBeat=0;this.section=0;this.sectionSlow=0;this.kick=0;this.kickFast=0;this.kickSlow=0;this.kickNoise=.018;this.kickPrior=null;
       this.scene=0;this.from=0;this.journey=0;this.fromJourney=0;this.transition=1;this.mode='auto';this.available=false;
       this.kind='idle';this.history=[];this.onset=false;
     }
@@ -26,7 +26,7 @@
       if(active!==this.available || (source.kind||'idle')!==this.kind) {
         this.previous=null;this.env=0;this.floor=.016;this.fluxMean=.01;this.deviation=.012;
         this.available=active;this.kind=source.kind||'idle';
-        this.age=0; this.lastBeat=-99; this.periods=[];this.bpm=0;
+        this.age=0; this.kickPrior=null;this.kickFast=0;this.kickSlow=0;this.kickNoise=.018;this.lastBeat=-99; this.periods=[];this.bpm=0;
       }
       const band=(a,b)=>{
         const start=Math.min(n-1,Math.floor(a*n)),end=Math.min(n,Math.max(start+1,Math.round(b*n)));
@@ -62,14 +62,29 @@
         for(let i=0;i<n;i++) this.previous[i]=clamp(bins[i]);
       }
       const sensitivity=clamp(settings.sensitivity??1,.35,2.2);
-      this.onset=active&&this.age>.25&&this.t-this.lastBeat>.245&&raw>.038&&
-        flux>Math.max(.005,(this.fluxMean+2.5*this.deviation)/sensitivity)&&bassFlux>.008&&low>mid*.6;
+      const explicitKick=active&&Number.isFinite(source.kickLevel);
+      const signal=explicitKick?clamp(source.kickLevel):low;
+      const delta=this.kickPrior===null?0:Math.max(0,signal-this.kickPrior);
+      this.kickPrior=signal;
+      this.kickFast=smooth(this.kickFast,signal,dt,signal>this.kickFast?.022:.090);
+      this.kickSlow=smooth(this.kickSlow,signal,dt,.49);
+      const edge=Math.max(0,this.kickFast-this.kickSlow);
+      const floor=Math.max(.012,this.kickNoise*2.65/sensitivity);
+      const dedicated=explicitKick&&signal>Math.max(.043,this.kickSlow*.86)&&edge>floor&&delta>.012/sensitivity&&
+        signal>this.kickSlow*1.12+.015;
+      const spectral=flux>Math.max(.005,(this.fluxMean+2.15*this.deviation)/sensitivity)&&
+        bassFlux>.008&&low>mid*.56;
+      // A steady bass bed, snare-only transients and stale frames do not keep retriggering.
+      this.onset=active&&this.age>.38&&this.t-this.lastBeat>.220&&raw>.031&&
+        (dedicated||spectral&&(!explicitKick||edge>floor*.38||delta>.013));
+      this.kickNoise=smooth(this.kickNoise,Math.min(.080,edge),dt,edge>this.kickNoise?2.7:1.16);
       if(this.onset){
         const gap=this.t-this.lastBeat;
         if(gap>.26&&gap<.93){this.periods.push(gap);if(this.periods.length>9)this.periods.shift();}
         if(this.periods.length>=4) this.bpm=Math.round(60/median(this.periods));
         this.lastBeat=this.t;
         this.beats++;
+        this.kick=clamp(.64+3.4*delta+2.3*bassFlux+.58*edge,.62,1.0);
         if(this.beats%4===1||this.t-this.downbeat>3.8){this.downbeat=this.t;this.strike=clamp(.42+3.1*flux+1.5*bassFlux,.44,1); }
         this.pulse=clamp(.45+3.6*flux+1.4*bassFlux,.43,1);
         this.history.push([this.t,this.pulse]);if(this.history.length>32)this.history.shift();
@@ -78,6 +93,7 @@
       this.fluxMean=smooth(this.fluxMean,Math.min(.045,flux),dt,1.1);
       this.deviation=smooth(this.deviation,Math.min(.035,dev),dt,1.7);
       this.pulse*=Math.exp(-dt*4.6);
+      this.kick*=Math.exp(-dt*7.6);
       const since=this.t-this.lastCue, bars=this.beats-this.lastCueBeat;
       const dwell=clamp(settings.dwell??20,20,240);
       const newPhrase=active&&since>=dwell&&bars>=4&&this.onset&&

@@ -37,7 +37,7 @@ jobs:
       - name: Validate JavaScript
         run: for file in *.js; do node --check "$file" || exit 1; done
       - name: Test procedural geometry, flight and media bridge
-        run: node --test tests/unit.cjs tests/audio.cjs
+        run: node --test tests/unit.cjs tests/audio.cjs tests/beat-pcm.cjs
       - name: Verify offline bundle
         run: python tests/package.py Signal-Voyager-test.zip
       - name: Compile Windows host

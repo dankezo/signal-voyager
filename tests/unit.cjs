@@ -21,9 +21,9 @@ test('Known 120 BPM bass pulses produce onsets, tempo and thrust',()=>{
  assert.equal(f.bpm,120);assert(f.beats>=16&&f.beats<=20);assert(max>1.4);assert.equal(f.scene,0);
 });
 test('Manual selection starts then completes transition',()=>{
- const f=new Flight();f.update(.016,{}, {scene:'orbit'});
+ const f=new Flight();f.update(.016,{}, {scene:'rift'});
  assert.equal(f.scene,2);assert.equal(f.from,0);assert(f.transition<.01);
- for(let i=0;i<220;i++)f.update(1/60,{}, {scene:'orbit'});
+ for(let i=0;i<220;i++)f.update(1/60,{}, {scene:'rift'});
  assert.equal(f.transition,1);
 });
 test('Rear chase is critically damped and ignores impulsive kick zoom',()=>{
@@ -51,4 +51,10 @@ test('Dwell can be extended and never cuts before the configured time',()=>{
  assert.equal(f.scene,0);
  for(let i=0;i<2*60;i++)f.update(1/60,{}, {dwell:90});
  assert.equal(f.scene,1);
+});
+
+test('The current atlas starts in Signal Matrix and never routes to a planet',()=>{
+ const {order}=require('../flight.js');
+ assert.equal(order[0],'matrix');
+ assert.deepEqual([...order],['matrix','crystal','rift','gate','garden','nebula']);
 });

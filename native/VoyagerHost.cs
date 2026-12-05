@@ -2,6 +2,8 @@ using System;
 using System.Diagnostics;
 using System.Drawing;
 using System.IO;
+using System.Drawing.Imaging;
+using System.Runtime.InteropServices;
 using System.Threading.Tasks;
 using System.Windows.Forms;
 using Microsoft.Web.WebView2.Core;
@@ -10,8 +12,8 @@ using Microsoft.Web.WebView2.WinForms;
 [assembly: System.Reflection.AssemblyTitle("Signal Voyager")]
 [assembly: System.Reflection.AssemblyDescription("Audio-reactive procedural space wallpaper")]
 [assembly: System.Reflection.AssemblyProduct("Signal Voyager")]
-[assembly: System.Reflection.AssemblyVersion("0.1.0.0")]
-[assembly: System.Reflection.AssemblyFileVersion("0.1.0.0")]
+[assembly: System.Reflection.AssemblyVersion("0.1.1.0")]
+[assembly: System.Reflection.AssemblyFileVersion("0.1.1.0")]
 
 namespace SignalVoyager.Native
 {
@@ -45,7 +47,12 @@ namespace SignalVoyager.Native
         private readonly WebView2 web;
         private readonly Label loading;
         private readonly Timer watchdog;
-        private bool smokeStarted, fullscreen;
+        private readonly NotifyIcon tray;
+        private readonly ContextMenuStrip trayMenu;
+        private readonly ToolStripMenuItem setWallpaperItem, restoreWallpaperItem;
+        private readonly Icon trayIcon;
+        private bool smokeStarted, fullscreen, exitRequested, pageReady, hidOnce, wallpaperBusy;
+        private int visibilityGeneration;
         private FormBorderStyle previousBorder;
         private FormWindowState previousState;
         private Rectangle previousBounds;
@@ -72,12 +79,308 @@ namespace SignalVoyager.Native
             loading.BringToFront();
             watchdog = new Timer { Interval = 30000 };
             watchdog.Tick += delegate { watchdog.Stop(); Fail("Timed out starting the flight renderer."); };
+            if (smokeReport == null)
+            {
+                trayIcon = MakeTrayIcon();
+                Icon = trayIcon;
+                trayMenu = new ContextMenuStrip();
+                trayMenu.Items.Add("Open Signal Voyager", null, delegate { RestoreWindow(); });
+                trayMenu.Items.Add("Hide to tray", null, delegate { HideToTray(); });
+                trayMenu.Items.Add(new ToolStripSeparator());
+                setWallpaperItem = (ToolStripMenuItem)trayMenu.Items.Add("Set static desktop frame...", null, async delegate { await SetStaticWallpaperAsync(); });
+                restoreWallpaperItem = (ToolStripMenuItem)trayMenu.Items.Add("Restore previous wallpaper", null, delegate { RestoreWallpaper(); });
+                trayMenu.Items.Add(new ToolStripSeparator());
+                trayMenu.Items.Add("Exit Signal Voyager", null, delegate { exitRequested = true; Close(); });
+                trayMenu.Opening += delegate
+                {
+                    setWallpaperItem.Enabled = pageReady && !wallpaperBusy;
+                    restoreWallpaperItem.Enabled = !wallpaperBusy && File.Exists(WallpaperStatePath);
+                };
+                tray = new NotifyIcon { Text = "Signal Voyager", Icon = trayIcon, ContextMenuStrip = trayMenu, Visible = true };
+                tray.MouseDoubleClick += delegate(object sender, MouseEventArgs e) { if (e.Button == MouseButtons.Left) RestoreWindow(); };
+                FormClosing += delegate(object sender, FormClosingEventArgs e)
+                {
+                    if (!exitRequested && e.CloseReason == CloseReason.UserClosing)
+                    {
+                        e.Cancel = true;
+                        HideToTray();
+                    }
+                };
+            }
             Shown += InitializeAsync;
             KeyDown += delegate(object sender, KeyEventArgs e)
             {
                 if (e.KeyCode == Keys.F11 || (e.KeyCode == Keys.Escape && fullscreen)) { ToggleFullscreen(); e.Handled = true; }
             };
         }
+
+
+        private static Icon MakeTrayIcon()
+        {
+            using (var image = new Bitmap(32, 32))
+            using (var g = Graphics.FromImage(image))
+            using (var halo = new Pen(Color.FromArgb(85, 222, 202), 2))
+            using (var hull = new SolidBrush(Color.FromArgb(224, 252, 244)))
+            using (var thrust = new SolidBrush(Color.FromArgb(105, 225, 244)))
+            {
+                g.SmoothingMode = System.Drawing.Drawing2D.SmoothingMode.AntiAlias;
+                g.DrawEllipse(halo, 2, 2, 27, 27);
+                g.FillPolygon(hull, new[] { new Point(16, 5), new Point(24, 22), new Point(16, 18), new Point(8, 22) });
+                g.FillPolygon(thrust, new[] { new Point(16, 20), new Point(18, 24), new Point(16, 28), new Point(14, 24) });
+                var handle = image.GetHicon();
+                try { return (Icon)Icon.FromHandle(handle).Clone(); }
+                finally { DestroyIcon(handle); }
+            }
+        }
+
+        [DllImport("user32.dll")]
+        private static extern bool DestroyIcon(IntPtr handle);
+
+        private void HideToTray()
+        {
+            if (tray == null || !Visible) return;
+            if (fullscreen) ToggleFullscreen();
+            var generation = ++visibilityGeneration;
+            web.Visible = false;
+            Hide();
+            if (!hidOnce)
+            {
+                hidOnce = true;
+                tray.ShowBalloonTip(2200, "Signal Voyager", "It is still in the notification area. Double-click to reopen, or right-click to exit.", ToolTipIcon.Info);
+            }
+            SuspendWhileHidden(generation);
+        }
+
+        private async void SuspendWhileHidden(int generation)
+        {
+            if (!pageReady || web.CoreWebView2 == null || Visible || IsDisposed) return;
+            try
+            {
+                var core = web.CoreWebView2;
+                await core.TrySuspendAsync();
+                if (!IsDisposed && (Visible || generation != visibilityGeneration)) core.Resume();
+            }
+            catch (InvalidOperationException) { }
+            catch (COMException) { }
+        }
+
+        private void RestoreWindow()
+        {
+            if (IsDisposed || exitRequested) return;
+            ++visibilityGeneration;
+            if (WindowState == FormWindowState.Minimized) WindowState = FormWindowState.Normal;
+            web.Visible = true;
+            Show();
+            if (web.CoreWebView2 != null && web.CoreWebView2.IsSuspended) web.CoreWebView2.Resume();
+            Activate();
+        }
+
+        private static string WallpaperDir
+        {
+            get { return Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "SignalVoyager", "Wallpaper"); }
+        }
+
+        private static string WallpaperFramePath { get { return Path.Combine(WallpaperDir, "Voyager-frame.bmp"); } }
+        private static string WallpaperStatePath { get { return Path.Combine(WallpaperDir, "previous-picture.txt"); } }
+
+        private void WallpaperNotice(string message, MessageBoxIcon icon)
+        {
+            if (Visible) MessageBox.Show(this, message, "Signal Voyager wallpaper", MessageBoxButtons.OK, icon);
+            else if (tray != null) tray.ShowBalloonTip(3600, "Signal Voyager wallpaper", message,
+                icon == MessageBoxIcon.Warning ? ToolTipIcon.Warning : ToolTipIcon.Info);
+        }
+
+        private async Task SetStaticWallpaperAsync()
+        {
+            if (!pageReady || wallpaperBusy || tray == null || IsDisposed) return;
+            wallpaperBusy = true;
+            bool? previousScenic = null;
+            IDesktopWallpaper desktop = null;
+            try
+            {
+                desktop = CreateWallpaperControl();
+                var original = ActivePicture(desktop);
+                if (SamePath(original, WallpaperFramePath))
+                {
+                    WallpaperNotice("A Signal Voyager frame is already set. Restore the previous wallpaper before taking a new one.", MessageBoxIcon.Information);
+                    return;
+                }
+
+                RestoreWindow();
+                var result = MessageBox.Show(this,
+                    "Use a still frame from this flight as the desktop wallpaper? It will not keep moving. " +
+                    "Continue only if Windows Settings > Personalization > Background is set to Picture, not Spotlight or Slideshow. " +
+                    "You can restore the previous picture from the tray.",
+                    "Set static desktop frame", MessageBoxButtons.OKCancel, MessageBoxIcon.Question, MessageBoxDefaultButton.Button2);
+                if (result != DialogResult.OK) return;
+
+                var core = web.CoreWebView2;
+                var previous = await core.ExecuteScriptAsync(
+                    "(() => { const u=window.VoyagerUI; if(!u||typeof u.getScenic!=='function'||typeof u.setScenic!=='function'||!window.Voyager||!window.Voyager.rendered)return null;" +
+                    "const old=!!u.getScenic();document.body.classList.add('scenic-capture');try{u.setScenic(true);}catch(e){document.body.classList.remove('scenic-capture');throw e;}" +
+                    "window.__voyagerCapturePaint=false;requestAnimationFrame(()=>requestAnimationFrame(()=>requestAnimationFrame(()=>{window.__voyagerCapturePaint=true;})));return old;})()");
+                if (previous != "true" && previous != "false")
+                    throw new InvalidOperationException("The scenic view is not available.");
+                previousScenic = previous == "true";
+                var sawPaint = false;
+                for (int attempt = 0; attempt < 20 && !IsDisposed && Visible; ++attempt)
+                {
+                    if (await core.ExecuteScriptAsync("window.__voyagerCapturePaint") == "true") { sawPaint = true; break; }
+                    await Task.Delay(65);
+                }
+                if (!sawPaint || IsDisposed || !Visible) return;
+
+                using (var png = new MemoryStream())
+                {
+                    await core.CapturePreviewAsync(CoreWebView2CapturePreviewImageFormat.Png, png);
+                    if (IsDisposed || !Visible) return;
+                    if (!SamePath(ActivePicture(desktop), original))
+                    {
+                        WallpaperNotice("Your wallpaper changed while the frame was being captured. No changes were made.", MessageBoxIcon.Information);
+                        return;
+                    }
+                    Directory.CreateDirectory(WallpaperDir);
+                    png.Position = 0;
+                    using (var capture = Image.FromStream(png))
+                    using (var bmp = new Bitmap(capture.Width, capture.Height, PixelFormat.Format24bppRgb))
+                    {
+                        using (var graphics = Graphics.FromImage(bmp))
+                            graphics.DrawImageUnscaled(capture, 0, 0);
+                        bmp.Save(WallpaperFramePath, ImageFormat.Bmp);
+                    }
+                    File.WriteAllText(WallpaperStatePath, original);
+                    Marshal.ThrowExceptionForHR(desktop.SetWallpaper(null, WallpaperFramePath));
+                }
+                tray.ShowBalloonTip(2400, "Static desktop frame set", "Right-click the Signal Voyager tray icon to restore your previous wallpaper.", ToolTipIcon.Info);
+            }
+            catch (WallpaperNotSupportedException)
+            {
+                WallpaperNotice("Choose one existing local Picture as your current wallpaper in Windows Settings first. Solid colors, slideshows, mixed monitor pictures and unknown paths are not replaced.", MessageBoxIcon.Information);
+            }
+            catch (Exception)
+            {
+                WallpaperNotice("The desktop frame could not be applied. Check that the scenic view is ready and Windows allows wallpaper changes.", MessageBoxIcon.Warning);
+            }
+            finally
+            {
+                if (previousScenic.HasValue) RestoreScenicAfterCapture(previousScenic.Value);
+                if (desktop != null) Marshal.ReleaseComObject(desktop);
+                wallpaperBusy = false;
+            }
+        }
+
+        private async void RestoreScenicAfterCapture(bool previous)
+        {
+            if (IsDisposed || web.CoreWebView2 == null) return;
+            try
+            {
+                await web.CoreWebView2.ExecuteScriptAsync("document.body.classList.remove('scenic-capture');delete window.__voyagerCapturePaint;window.VoyagerUI.setScenic(" + (previous ? "true" : "false") + ")");
+            }
+            catch (InvalidOperationException) { }
+            catch (COMException) { }
+        }
+
+        private void RestoreWallpaper()
+        {
+            if (tray == null || wallpaperBusy || !File.Exists(WallpaperStatePath)) return;
+            IDesktopWallpaper desktop = null;
+            wallpaperBusy = true;
+            try
+            {
+                desktop = CreateWallpaperControl();
+                string current;
+                try { current = ActivePicture(desktop); }
+                catch (WallpaperNotSupportedException) { current = null; }
+                if (!SamePath(current, WallpaperFramePath))
+                {
+                    WallpaperNotice("Signal Voyager is no longer the current wallpaper. Your current Windows background has been left alone.", MessageBoxIcon.Information);
+                    return;
+                }
+                var previous = File.ReadAllText(WallpaperStatePath);
+                if (!IsLocalPicture(previous) || SamePath(previous, WallpaperFramePath))
+                {
+                    WallpaperNotice("The previous wallpaper file is no longer available. Choose a new background in Windows Settings.", MessageBoxIcon.Information);
+                    return;
+                }
+                Marshal.ThrowExceptionForHR(desktop.SetWallpaper(null, previous));
+                try { File.Delete(WallpaperStatePath); File.Delete(WallpaperFramePath); }
+                catch (IOException) { }
+                catch (UnauthorizedAccessException) { }
+                tray.ShowBalloonTip(2400, "Wallpaper restored", "The previous Windows picture has been restored.", ToolTipIcon.Info);
+            }
+            catch (Exception)
+            {
+                WallpaperNotice("Windows could not restore the previous picture. No alternative background was applied.", MessageBoxIcon.Warning);
+            }
+            finally
+            {
+                if (desktop != null) Marshal.ReleaseComObject(desktop);
+                wallpaperBusy = false;
+            }
+        }
+
+        private static bool SamePath(string left, string right)
+        {
+            return !String.IsNullOrEmpty(left) && !String.IsNullOrEmpty(right) &&
+                String.Equals(left, right, StringComparison.OrdinalIgnoreCase);
+        }
+
+        private static bool IsLocalPicture(string path)
+        {
+            return !String.IsNullOrEmpty(path) && path.Length >= 3 && Char.IsLetter(path[0]) &&
+                path[1] == ':' && path[2] == '\\' && File.Exists(path);
+        }
+
+        private static IDesktopWallpaper CreateWallpaperControl()
+        {
+            // CLSID_DesktopWallpaper from the Windows SDK, not shell window injection.
+            return (IDesktopWallpaper)Activator.CreateInstance(
+                Type.GetTypeFromCLSID(new Guid("C2CF3110-460E-4FC1-B9D0-8A1C0C9CC4BD"), true));
+        }
+
+        private static string ActivePicture(IDesktopWallpaper desktop)
+        {
+            uint status;
+            Marshal.ThrowExceptionForHR(desktop.GetStatus(out status));
+            if ((status & 6) != 0) throw new WallpaperNotSupportedException(); // DSS_SLIDESHOW / DSS_DISABLED_BY_REMOTE_SESSION.
+            IntPtr value;
+            var result = desktop.GetWallpaper(null, out value);
+            try
+            {
+                Marshal.ThrowExceptionForHR(result);
+                var path = Marshal.PtrToStringUni(value);
+                if (result != 0 || !IsLocalPicture(path)) throw new WallpaperNotSupportedException();
+                return path;
+            }
+            finally { if (value != IntPtr.Zero) Marshal.FreeCoTaskMem(value); }
+        }
+
+        private sealed class WallpaperNotSupportedException : Exception { }
+
+        // Vtable follows IDesktopWallpaper in the Windows SDK (shobjidl_core.h).
+        [ComImport, Guid("B92B56A9-8B55-4E14-9A89-0199BBB6F93B"), InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]
+        private interface IDesktopWallpaper
+        {
+            [PreserveSig] int SetWallpaper([MarshalAs(UnmanagedType.LPWStr)] string monitor, [MarshalAs(UnmanagedType.LPWStr)] string file);
+            [PreserveSig] int GetWallpaper([MarshalAs(UnmanagedType.LPWStr)] string monitor, out IntPtr file);
+            [PreserveSig] int GetMonitorDevicePathAt(uint index, out IntPtr monitor);
+            [PreserveSig] int GetMonitorDevicePathCount(out uint count);
+            [PreserveSig] int GetMonitorRECT([MarshalAs(UnmanagedType.LPWStr)] string monitor, out NativeRect rect);
+            [PreserveSig] int SetBackgroundColor(uint color);
+            [PreserveSig] int GetBackgroundColor(out uint color);
+            [PreserveSig] int SetPosition(uint position);
+            [PreserveSig] int GetPosition(out uint position);
+            [PreserveSig] int SetSlideshow(IntPtr items);
+            [PreserveSig] int GetSlideshow(out IntPtr items);
+            [PreserveSig] int SetSlideshowOptions(uint options, uint tick);
+            [PreserveSig] int GetSlideshowOptions(out uint options, out uint tick);
+            [PreserveSig] int AdvanceSlideshow([MarshalAs(UnmanagedType.LPWStr)] string monitor, uint direction);
+            [PreserveSig] int GetStatus(out uint state);
+            [PreserveSig] int Enable([MarshalAs(UnmanagedType.Bool)] bool enabled);
+        }
+
+        [StructLayout(LayoutKind.Sequential)]
+        private struct NativeRect { internal int Left, Top, Right, Bottom; }
 
         private static bool IsAppUri(string value)
         {
@@ -154,22 +457,27 @@ namespace SignalVoyager.Native
                         catch (System.ComponentModel.Win32Exception) { }
                     }
                 };
-                core.WebMessageReceived += delegate(object s, CoreWebView2WebMessageReceivedEventArgs message)
+                core.WebMessageReceived += async delegate(object s, CoreWebView2WebMessageReceivedEventArgs message)
                 {
                     if (!IsAppUri(message.Source)) return;
                     try
                     {
                         var command = message.TryGetWebMessageAsString();
                         if (command == "signal-voyager:fullscreen" || (command == "signal-voyager:exit-fullscreen" && fullscreen)) ToggleFullscreen();
+                        if (smokeReport == null && Visible && command == "signal-voyager:desktop-wallpaper" &&
+                            String.Equals(message.Source, Home, StringComparison.Ordinal)) await SetStaticWallpaperAsync();
                     }
                     catch (ArgumentException) { }
                 };
                 await core.AddScriptToExecuteOnDocumentCreatedAsync(
-                    "addEventListener('keydown', e => { if(e.key==='F11'){ e.preventDefault(); chrome.webview.postMessage('signal-voyager:fullscreen'); } else if(e.key==='Escape'){ chrome.webview.postMessage('signal-voyager:exit-fullscreen'); } });");
+                    "if(location.origin==='https://signal-voyager.local'&&window===top){Object.defineProperty(window,'VoyagerNative',{value:true});" +
+                    "addEventListener('keydown', e => { if(!e.isTrusted||e.repeat)return;if(e.key==='F11'){ e.preventDefault(); chrome.webview.postMessage('signal-voyager:fullscreen'); } else if(e.key==='Escape'){ chrome.webview.postMessage('signal-voyager:exit-fullscreen'); } });}");
                 core.NavigationCompleted += async delegate(object s, CoreWebView2NavigationCompletedEventArgs completed)
                 {
                     if (!completed.IsSuccess) { Fail("The bundled flight page could not load: " + completed.WebErrorStatus); return; }
                     loading.Visible = false;
+                    pageReady = true;
+                    if (!Visible && tray != null) SuspendWhileHidden(visibilityGeneration);
                     if (smokeReport != null && !smokeStarted)
                     {
                         smokeStarted = true;
@@ -257,12 +565,19 @@ namespace SignalVoyager.Native
                 catch (IOException) { }
             }
             else MessageBox.Show(this, message, "Signal Voyager could not start", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+            exitRequested = true;
             Close();
         }
 
         protected override void Dispose(bool disposing)
         {
-            if (disposing) watchdog.Dispose();
+            if (disposing)
+            {
+                watchdog.Dispose();
+                if (tray != null) { tray.Visible = false; tray.Dispose(); }
+                if (trayMenu != null) trayMenu.Dispose();
+                if (trayIcon != null) trayIcon.Dispose();
+            }
             base.Dispose(disposing);
         }
     }

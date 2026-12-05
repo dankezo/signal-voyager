@@ -1,0 +1,30 @@
+✔ Silent fallback does not fabricate audio (3.676547ms)
+✔ Host input clamps real stereo data, does not invent RMS, and expires old packets (1.521207ms)
+✔ Built-in demo generates PCM and pause stops analysis (2847.477903ms)
+✔ Calibrated low-band envelope follows real low PCM, not merely any loud PCM (23.443534ms)
+✔ Float dB spectrum preserves attack contrast and reports silence as zero (17.727362ms)
+{"tempo":95,"kick":0.42,"detected":20,"expected":20,"falsePositives":0,"medianDelayMs":19}
+{"tempo":120,"kick":0.32,"detected":25,"expected":25,"falsePositives":0,"medianDelayMs":16}
+{"tempo":120,"kick":0.14,"detected":22,"expected":25,"falsePositives":2,"medianDelayMs":16}
+{"control":"no-kick","detected":0,"expected":0,"falsePositives":1,"medianDelayMs":null}
+{"source":"Beacon Loop PCM output with app gain","detected":15,"expected":15,"falsePositives":0,"medianDelayMs":17}
+✔ PCM 95 BPM, kick gain 0.42, sustained bass + hi-hat (473.543581ms)
+✔ PCM 120 BPM, kick gain 0.32, sustained bass + hi-hat (388.77106ms)
+✔ PCM 120 BPM, kick gain 0.14, sustained bass + hi-hat (391.024772ms)
+✔ A sustained bass line and hi-hats do not pretend to be kicks (271.330236ms)
+✔ The actual Beacon Loop synth supplies detectable kicks at its composed tempo (3064.947936ms)
+✔ Ship is a deterministic, volumetric original mesh (37.067725ms)
+✔ Silence coasts without fabricated beats (6.009278ms)
+✔ Known 120 BPM bass pulses produce onsets, tempo and thrust (21.299503ms)
+✔ Manual selection starts then completes transition (0.82042ms)
+✔ Rear chase is critically damped and ignores impulsive kick zoom (3.34548ms)
+✔ Dwell can be extended and never cuts before the configured time (8.541741ms)
+✔ The current atlas starts in Signal Matrix and never routes to a planet (0.345484ms)
+ℹ tests 17
+ℹ suites 0
+ℹ pass 17
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 4706.362793

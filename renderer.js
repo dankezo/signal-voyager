@@ -215,7 +215,7 @@ void main(){
       gl.viewport(0,0,width,height);gl.disable(gl.DEPTH_TEST);gl.disable(gl.BLEND);
       gl.useProgram(sky.p);gl.bindVertexArray(blank);
       gl.uniform2f(sky.u.resolution,width,height);
-      for(const [k,x] of Object.entries({seconds:f.t,distance:f.distance,pulse:f.pulse,
+      for(const [k,x] of Object.entries({seconds:f.t,distance:f.distance,pulse:f.pulse,kick:f.kick,beatSerial:f.beats,
         beatAge:Math.min(99,f.t-f.lastBeat),arc:f.arc,mid:f.mid,treble:f.high,variantKey:opts.key,portalAmount:opts.amount||0})){
         if(sky.u[k]!=null) gl.uniform1f(sky.u[k],x);
       }
@@ -236,7 +236,7 @@ void main(){
       last=secs;
       if(document.hidden&&!drawOnce) return;
       const paused=!!settings.paused;
-      if(paused&&!drawOnce)return;
+      if(paused&&!drawOnce&&fadeIn>=.998)return;
       drawOnce=false;
       const isLow=settings.quality==='low', high=settings.quality==='high';
       if(!paused){
@@ -258,7 +258,7 @@ void main(){
       f.update(paused?0:rawDt,audio,settings);
       const aspect=w/h, accent=settings.accent||[.38,.85,.8], optVariant=Math.max(0,Math.min(999,Number(settings.variant??9)));
       if(optVariant!==variant)shipMesh(optVariant);
-      const thrust=Math.min(1,f.pulse*.75+f.bass*.5+f.energy*.19);
+      const thrust=Math.min(1,f.kick*.91+f.pulse*.37+f.bass*.46+f.energy*.17);
       const intended=sectorProgram(f.scene);
       let sky=sectorProgram(showing);
       if(!sky){
@@ -269,7 +269,7 @@ void main(){
         return;
       }
       compileSince=null;canvasError.hidden=true;
-      if(intended&&showing!==f.scene){
+      if(intended&&showing!==f.scene&&fadeIn>=.998){
         fromView=showing;fromKey=sceneKey;showing=f.scene;sky=intended;fadeIn=0;
       }
       if(intended&&showing===f.scene)sceneKey=optVariant+f.journey*127;
@@ -279,35 +279,19 @@ void main(){
         sectorProgram(warm++);warmAfter=f.t+.8;
       }
       if(parallel) for(const id of Array.from(pending.keys()))sectorProgram(id);
-      fadeIn=Math.min(1,fadeIn+rawDt/3.25);
-      const age=Math.min(99,f.t-f.downbeat);
-      const gate=(x,e0,e1)=>{let t=Math.min(1,Math.max(0,(x-e0)/(e1-e0)));return t*t*(3-2*t);};
-      const amount=gate(age,.07,.32)*(1-gate(age,1.01,2.20));
-      const door=[.17*Math.cos(sceneKey*.7),.20+.11*Math.sin(f.t*.087)];
-      let mode=0,other=null, otherKey=sceneKey;
-      if(fadeIn<.998){
-        other=sectorProgram(fromView);otherKey=fromKey;mode=other?1:0;
-      }else if(age>.075&&age<2.21&&f.strike>.48&&amount>.035){
-        const next=(showing+3+Math.floor(sceneKey%3))%VoyagerFlight.order.length;
-        // Do not force a large synchronous compile just to show an optional rift.
-        other=parallel||skies.has(next)?sectorProgram(next):null;
-        otherKey=sceneKey+91;mode=other?2:0;
-      }
+      fadeIn=Math.min(1,fadeIn+Math.min(.052,rawDt)/4.85);
+      const other=fadeIn<.998?sectorProgram(fromView):null;
+      const mode=other?1:0;
       renderSky(sky,primary,sw,sh,{key:sceneKey,tier,accent});
-      if(other){
-        const factor=mode===2?.73:1;
-        renderSky(other,secondary,Math.max(2,Math.round(sw*factor)),Math.max(2,Math.round(sh*factor)),
-          {key:otherKey,tier:mode===2?Math.max(0,tier-1):tier,accent,alternate:mode===2,door,amount});
-      }
+      if(other)renderSky(other,secondary,sw,sh,{key:fromKey,tier,accent});
       gl.bindFramebuffer(gl.FRAMEBUFFER,null);gl.viewport(0,0,w,h);
       gl.useProgram(composite.p);gl.activeTexture(gl.TEXTURE0);gl.bindTexture(gl.TEXTURE_2D,primary.color);
       gl.uniform1i(composite.u.frameImage,0);
       gl.activeTexture(gl.TEXTURE1);gl.bindTexture(gl.TEXTURE_2D,other?secondary.color:primary.color);
       gl.uniform1i(composite.u.alternateImage,1);gl.uniform2f(composite.u.aspectScale,w/h,1);
-      gl.uniform2f(composite.u.door,...door);gl.uniform3fv(composite.u.edgeColor,accent);
+      gl.uniform3fv(composite.u.edgeColor,accent);
       gl.uniform1f(composite.u.stage,fadeIn);gl.uniform1f(composite.u.age,f.t);
-      gl.uniform1f(composite.u.key,sceneKey);gl.uniform1f(composite.u.weight,amount);
-      gl.uniform1f(composite.u.strike,f.strike);gl.uniform1i(composite.u.blendMode,mode);
+      gl.uniform1i(composite.u.blendMode,mode);
       gl.uniform1f(composite.u.flow,f.distance);gl.uniform1f(composite.u.thrust,thrust);
       gl.uniform1f(composite.u.flightFx,settings.inspect?0:(settings.reduced?.20:1));
       gl.uniform1f(composite.u.detail,tier===0?.35:1);
@@ -325,7 +309,7 @@ void main(){
       gl.useProgram(ship.p);gl.bindVertexArray(shipVao);
       gl.uniformMatrix4fv(ship.u.model,false,model);gl.uniformMatrix4fv(ship.u.viewProjection,false,vp);
       gl.uniform3fv(ship.u.eye,eye);gl.uniform3fv(ship.u.accent,accent);gl.uniform1f(ship.u.thrust,.12+thrust);
-      const light=[[.29,.48,.56],[.50,.26,.56],[.54,.49,.39],[.25,.51,.67],[.58,.27,.34],[.48,.33,.65],[.29,.41,.81]];
+      const light=[[.21,.61,.57],[.29,.48,.56],[.25,.51,.67],[.48,.33,.65],[.29,.41,.81],[.50,.26,.56]];
       const fade=fadeIn*fadeIn*(3-2*fadeIn);
       const a=light[fromView]||light[0],b=light[showing]||light[0];
       gl.uniform3fv(ship.u.ambiance,a.map((x,i)=>x+(b[i]-x)*fade));
@@ -373,11 +357,11 @@ void main(){
       if(secs-lastBroadcast>.119){
         lastBroadcast=secs;
         event('voyager:telemetry',{scene:VoyagerFlight.order[showing],phase:f.phase,transition:fadeIn,
-          energy:f.energy,bass:f.bass,mid:f.mid,high:f.high,onset:f.onset,speed:f.warp,fps,triangles:m.triangles,
+          energy:f.energy,bass:f.bass,mid:f.mid,high:f.high,onset:f.onset,kick:f.kick,speed:f.warp,fps,triangles:m.triangles,
           bins:audio.bins,bpm:f.bpm,title:audio.title||'',source:audio.kind||'',available:audio.available,
           quality:settings.quality,drawScale:scale,paused,inspect,ready:true});
       }
-      window.Voyager={rendered:true,triangles:m.triangles,parts:m.chunks,sector:showing,fromSector:fromView,portal:mode===2,
+      window.Voyager={rendered:true,triangles:m.triangles,parts:m.chunks,sector:showing,fromSector:fromView,portal:mode===1,
         seconds:f.t,distance:f.distance,beats:f.beats,drive:f.warp,thrust,scale,sceneResolution:[sw,sh],canvasResolution:[w,h],
         camera:eye,shipPosition:lastShipPos,inspect};
     }
