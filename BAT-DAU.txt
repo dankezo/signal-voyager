@@ -1,8 +1,8 @@
-SIGNAL VOYAGER v0.1.4
+SIGNAL VOYAGER v0.1.5
 
 1. Giải nén ZIP, giữ DLL và thư mục assets cạnh Signal-Voyager.exe rồi mở EXE.
 2. Bấm Windows audio để bắt nhạc đang phát qua đầu ra mặc định. Demo audio và Open audio vẫn dùng được.
-3. Không còn danh sách map. Cả chuyến bay là một kính vạn hoa sinh theo âm thanh; trong Settings, chỉnh Structural response để điều tiết mức phản ứng và Variation để đổi vân kính. Gesture strength chỉnh mức bung, thu, xoay và zoom; camera bay không lắc theo beat.
+3. Không còn danh sách map. Cả chuyến bay là một kính vạn hoa sinh theo âm thanh; trong Settings, chỉnh Structural response để điều tiết mức phản ứng và Variation để đổi vân kính. Beat chỉ tác động đuôi tàu và điểm sáng. Chỉ thay đổi cao độ hoặc hòa âm đủ lâu mới sinh bố cục khác. Gesture strength chỉnh biên độ, không đổi tần suất.
 4. Settings > Start live wallpaper để thử nền động Windows trên một màn hình tương thích. Win+D để xem. Dừng qua icon ở khay Windows.
 5. H ẩn giao diện, I xem tàu, F11 toàn màn hình. X đưa cửa sổ về khay; Exit thoát hẳn.
 6. Bản web mở index.html bằng Chrome hoặc Edge. Wallpaper Engine có cầu đọc phổ; trình duyệt thường không nghe nhạc từ app khác.

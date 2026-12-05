@@ -1,0 +1,9 @@
+## Living Grammar
+
+Beat accents are local: they light the engine and small reflections but cannot transform, zoom, or rotate the field. Sustained energy affects travel slowly, and wake particles keep their own lifetimes. Stable tonal changes can rotate and reweave the large forms. The generator uses per-session randomness, tonal information, and stable per-slice identities to blend branching, open rib, curved shell, and cut-glass structures. There are no fixed maps or timed toggles. A coarse spectrum source such as the Wallpaper Engine bridge still has local beat effects, but it cannot supply this version's fine tonal evidence. Use Windows audio, demo, or a local file for that.
+
+## Validation
+
+- 21 automated tests passed. A three-minute drum control produced 360 local impulses and zero structural events. For one fixed tonal input, 256 tested session seeds produced 256 distinct rounded form vectors. This is a sampled diversity check, not a promise that repeats are impossible.
+- In Windows WebView2, an isolated synthesis fixture used the production native meter and packet format with equal 120 BPM drum patterns before and after a chord change. During 137 stable-chord sample callbacks the structural gesture vector remained zero while beat illumination was active. After the chord changed, there was one more reweave. Across 729 sampled callbacks p95 was 16.9 ms and the renderer's clock did not stall. An earlier run through the system output received tonal content different from the fixture and could not establish the controlled comparison. The isolated test does not certify timing or separation on arbitrary Windows mixes.
+- The default-size Windows EXE passed the strict graphics smoke. Fullscreen and visible desktop wallpaper were not retested. The live wallpaper integration remains experimental.

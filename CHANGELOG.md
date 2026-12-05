@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.1.5 - Living Grammar
+
+- Beat is confined to the engine and local emissive details; structural gestures no longer follow a kick counter.
+- Generate new structural vectors from stabilized tone and a session seed. Interpolate branching, rib, shell and glass fields instead of swapping presets.
+- Use steady particle lifetimes and slower flight speed changes so the camera and engine wake do not snap on repeated beats.
+
 ## 0.1.4 - Blackglass
 
 - Procedural near-black field, layered auroral ribbons, and tinted cut glass with cyan, orchid and restrained amber.

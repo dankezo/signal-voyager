@@ -2,7 +2,7 @@
 param(
     [string]$SourceRoot = (Split-Path -Parent $PSScriptRoot),
     [string]$OutputDir = (Join-Path (Split-Path -Parent $PSScriptRoot) 'dist'),
-    [string]$Version = '0.1.4',
+    [string]$Version = '0.1.5',
     [string]$SdkCache = (Join-Path $env:TEMP 'SignalVoyagerNative'),
     [switch]$Package
 )

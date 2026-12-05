@@ -12,13 +12,13 @@ test('Silence coasts without fabricated beats',()=>{
  const f=new Flight();for(let i=0;i<21*60;i++)f.update(1/60);
  assert.equal(f.beats,0);assert(f.distance>50);assert.equal(f.field.changes,0);
 });
-test('Known 120 BPM bass pulses produce onsets, tempo and thrust',()=>{
+test('Known 120 BPM bass pulses produce onsets, tempo and local thrust, not topology',()=>{
  const f=new Flight();let max=1;
  for(let i=0;i<600;i++){
   const bins=Array.from({length:64},(_,k)=>.02+(k<9?.74:0)*Math.exp(-(i%30)/2));
-  f.update(1/60,{available:true,bins,kind:'fixture'});max=Math.max(max,f.warp);
+  f.update(1/60,{available:true,bins,kind:'fixture'});max=Math.max(max,f.gesture.drive);
  }
- assert.equal(f.bpm,120);assert(f.beats>=16&&f.beats<=20);assert(max>1.4);assert.equal(f.field.changes,0);
+ assert.equal(f.bpm,120);assert(f.beats>=16&&f.beats<=20);assert(max>.18);assert.equal(f.field.changes,0);
 });
 test('Rear chase is critically damped and ignores impulsive kick zoom',()=>{
  const {ChaseCamera,spring}=require('../flight');
@@ -88,36 +88,56 @@ test('Pitch evidence reweaves differently over an identical rhythmic bed',()=>{
  const synth={start:first.pitch,target:second.pitch,heldChanges:one.field.changes,movingChanges:two.field.changes,matchingOnsets:one.beats};
  console.log(JSON.stringify(synth));
 });
-test('A 120 BPM motif drives separate eased, bounded gestures rather than camera shake',()=>{
+test('Three minutes of an unpitched beat moves the engines but never transforms the field',()=>{
  const {Choreography,ChaseCamera}=require('../flight.js');
- const g=new Choreography(), calm=new ChaseCamera(), driven=new ChaseCamera();
- let last=[0,0,0,0,0],largestFrameDelta=0;
- let minZoom=1,maxZoom=-1,biggestTwist=0,biggestDiagonal=0,burstMax=0,foldMax=0;
- for(let i=0;i<480;i++){
-  const t=i/120,hit=i%60===0;
-  g.update(1/120,{onset:hit,period:.5,strength:.85,harmony:t<1.95?1:2});
-  const values=[g.bloom,g.fold,g.spin,g.zoom,g.diagonal];
-  largestFrameDelta=Math.max(largestFrameDelta,...values.map((x,j)=>Math.abs(x-last[j])));last=values;
-  minZoom=Math.min(minZoom,g.zoom);maxZoom=Math.max(maxZoom,g.zoom);
-  biggestTwist=Math.max(biggestTwist,Math.abs(g.spin));biggestDiagonal=Math.max(biggestDiagonal,g.diagonal);
-  burstMax=Math.max(burstMax,g.bloom);foldMax=Math.max(foldMax,g.fold);
-  assert.deepEqual(driven.update({t,kick:hit?1:0,warp:2+g.zoom,arc:g.bloom,distance:20*t},1/120).eye,
-   calm.update({t,kick:0,warp:1,arc:0,distance:4*t},1/120).eye);
+ const g=new Choreography(),calm=new ChaseCamera(),driven=new ChaseCamera();
+ let max=0; const zero=[0,0,0,0,0];
+ for(let i=0;i<60*180;i++){
+  const t=i/60,hit=i%30===0;
+  g.update(1/60,{onset:hit,period:.5,strength:.85,field:{progress:1,changes:0}});
+  assert.deepEqual([g.bloom,g.fold,g.spin,g.zoom,g.diagonal],zero);
+  assert.deepEqual(driven.update({t,kick:hit?1:0,warp:2+g.localBeat,arc:g.drive,distance:20*t},1/60).eye,
+   calm.update({t,kick:0,warp:1,arc:0,distance:4*t},1/60).eye);
+  max=Math.max(max,g.localBeat);
  }
- assert(g.accentCount>=2&&g.hitCount===8);
- assert(minZoom<-.09&&maxZoom>.15&&biggestTwist>.21&&biggestDiagonal>.30);
- assert(burstMax>.38&&foldMax>.38&&largestFrameDelta<.15);
- console.log(JSON.stringify({minZoom,maxZoom,biggestTwist,biggestDiagonal,burstMax,foldMax,largestFrameDelta,cameraPulseDelta:0}));
- for(let i=0;i<360;i++)g.update(1/120,{onset:false,harmony:2});
- assert.deepEqual([g.bloom,g.fold,g.spin,g.zoom,g.diagonal],[0,0,0,0,0]);
+ assert.equal(g.hitCount,360);assert.equal(g.accentCount,0);assert(max>.39);
+ console.log(JSON.stringify({seconds:180,localOnsets:g.hitCount,structuralEvents:g.accentCount,maxLocalLight:max}));
 });
-test('Reduced motion lowers geometry travel without fabricating accents',()=>{
- const {Choreography}=require('../flight.js'), normal=new Choreography(), reduced=new Choreography();
- let maxA=0,maxB=0;
- for(let i=0;i<180;i++){
-  const e={onset:i===0,period:.58,strength:1,harmony:0};
-  normal.update(1/60,e);reduced.update(1/60,e,{reduced:true});
-  maxA=Math.max(maxA,Math.abs(normal.spin));maxB=Math.max(maxB,Math.abs(reduced.spin));
+test('One tonal gesture is independent of beat and follows a bounded path',()=>{
+ const {Choreography}=require('../flight.js'), a=new Choreography(), b=new Choreography(), r=new Choreography();
+ const ranges=Array.from({length:5},()=>[1,-1]);let weakest=0,peak=0,last=0;
+ let d=0;
+ for(let i=0;i<=360;i++){
+  const field={changes:1,direction:-1,evidence:.84,progress:i/360};
+  a.update(1/120,{field,onset:i%60===0,period:.5,strength:.8});
+  b.update(1/120,{field,onset:false});
+  r.update(1/120,{field,onset:false},{reduced:true});
+  const k=['bloom','fold','spin','zoom','diagonal'];
+  for(let j=0;j<k.length;j++){
+   const v=a[k[j]],span=ranges[j];assert.equal(v,b[k[j]]);span[0]=Math.min(span[0],v);span[1]=Math.max(span[1],v);
+  }
+  weakest=Math.max(weakest,Math.abs(r.spin));peak=Math.max(peak,Math.abs(a.spin));
+  assert(a.splitPhase>=last);last=a.splitPhase;
  }
- assert.equal(reduced.accentCount,1);assert(maxB<maxA*.52);
+ assert(ranges[0][1]>.42 && ranges[1][1]>.30 && ranges[2][0]<-.31);
+ assert(ranges[3][0]<-.10 && ranges[3][1]>.10 && ranges[4][1]>.38);
+ assert(weakest<peak*.4);
+ console.log(JSON.stringify({geometry:ranges,beatToGeometry:0,reducedRotation:weakest}));
+});
+test('Hold evidence ignores short wrong pitches and session seeds generate diverse geometry',()=>{
+ const {HarmonicField,grammar}=require('../harmonics.js');
+ const s=n=>({available:true,tone:{pitch:n,chroma:Array.from({length:12},(_,i)=>i===n%12?.72:i===(n+7)%12?.28:0),confidence:1}});
+ const a=new HarmonicField(34),b=new HarmonicField(35);
+ for(let i=0;i<360;i++){a.update(1/60,s(52),{},{});b.update(1/60,s(52),{},{});}
+ assert.equal(a.changes,1);assert.notDeepEqual(a.topologyNew,b.topologyNew);
+ const fixed=a.topologyNew.slice();
+ for(let group=0;group<24;group++){
+  for(let i=0;i<10;i++)a.update(1/60,s(68),{},{});
+  for(let i=0;i<42;i++)a.update(1/60,s(52),{},{});
+ }
+ assert.equal(a.changes,1);assert.deepEqual(a.topologyNew,fixed);
+ for(let i=0;i<180;i++)a.update(1/60,s(64),{},{});
+ assert.equal(a.changes,2);assert.notDeepEqual(a.topologyNew,fixed);
+ const variants=Array.from({length:256},(_,i)=>grammar(i,s(59).tone.chroma,59).v.map(x=>x.toFixed(3)).join(','));
+ assert.equal(new Set(variants).size,256);
 });

@@ -39,71 +39,50 @@
   };
   class Choreography{
     constructor(){
-      this.t=0;this.events=[];this.lastAccent=-99;this.harmony=0;this.lastBeat=-99;
-      this.bloom=0;this.fold=0;this.spin=0;this.zoom=0;this.diagonal=0;this.splitPhase=0;this.drive=0;
-      this.accentDirection=1;this.hitCount=0;this.accentCount=0;this.gain=1;
+      this.t=0;this.local=[];this.lastBeat=-99;
+      this.bloom=0;this.fold=0;this.spin=0;this.zoom=0;this.diagonal=0;this.splitPhase=0;
+      this.drive=0;this.localBeat=0;this.hitCount=0;this.accentCount=0;this.gain=1;
     }
     update(dt,cue,settings={}){
       if(!dt)return this;
       this.t+=dt;
-      const period=clamp(cue.period||.58,.38,.85);
-      // BPM duration shapes a gesture, but never schedules a gesture.
-      const scale=period/.58, accent=this.t-this.lastAccent>Math.max(1.16,period*2.7);
-      const chord=cue.harmony>this.harmony&&this.harmony>0;
-      this.harmony=cue.harmony;
-      if(cue.onset&&this.t-this.lastBeat>.28){
+      const beatPeriod=clamp(cue.period||.58,.39,.9);
+      if(cue.onset&&this.t-this.lastBeat>.23){
         this.lastBeat=this.t;this.hitCount++;
-        const amount=clamp(.54+.45*(cue.strength||0)), part=(this.hitCount-1)%4;
-        this.events.push({at:this.t,scale,amount,type:part===2?'fold':'bloom',dir:1});
-        if(accent&&part===0)this.pushAccent(scale,amount,'accent');
+        this.local.push({at:this.t,scale:beatPeriod/.58,amount:clamp(.49+.47*(cue.strength||0))});
       }
-      if(chord&&this.t-this.lastAccent>1.02)this.pushAccent(scale,.9,'turn');
-      this.events=this.events.filter(e=>this.t-e.at<2.1*e.scale);
-      let bloom=0,fold=0,spin=0,zoom=0,diagonal=0,splitPhase=0,drive=0;
-      for(const e of this.events){
+      this.local=this.local.filter(e=>this.t-e.at<.96*e.scale);
+      let jet=0,light=0;
+      for(const e of this.local){
         const t=(this.t-e.at)/e.scale;
-        if(e.type==='bloom'){
-          bloom+=e.amount*.63*envelope(t,0,.115,.02,.42);
-          zoom+=e.amount*.22*envelope(t,.048,.21,.02,.51);
-          drive+=e.amount*.72*envelope(t,0,.09,.016,.33);
-        }else if(e.type==='fold'){
-          fold+=e.amount*.68*envelope(t,0,.18,.045,.43);
-          zoom-=e.amount*.285*envelope(t,.035,.188,.02,.53);
-          drive+=e.amount*.46*envelope(t,0,.10,.01,.30);
-        }else{
-          // Several distinct, overlapping actions. Peak times are not the same.
-          const title=e.type==='turn'?1.0:.80;
-          fold+=e.amount*.54*envelope(t,0,.22,.027,.41);
-          bloom+=e.amount*.43*envelope(t,.22,.23,.065,.64);
-          spin+=e.dir*title*e.amount*.58*envelope(t,.10,.53,.075,.74);
-          zoom+=e.amount*.27*envelope(t,.26,.31,.09,.67);
-          const shock=e.amount*envelope(t,.24,.15,.065,.55);
-          if(shock>diagonal){diagonal=shock;splitPhase=ease((t-.24)/.72);}
-        }
+        jet+=e.amount*envelope(t,0,.10,.016,.28);
+        light+=e.amount*envelope(t,.022,.105,.026,.32);
       }
-      const scaleGain=settings.reduced?.28:clamp(settings.motionGain??1,.08,1.35);
-      this.gain=smooth(this.gain,scaleGain,dt,.22);
-      // Saturate with no hard clipping at peaks. Chord+beat overlap stays continuous.
-      const g=this.gain, soft=(x,k)=>k*Math.tanh(x/k);
-      this.bloom=soft(g*bloom,1);this.fold=soft(g*fold,1);
-      this.spin=soft(g*spin,.62);this.zoom=soft(g*zoom,zoom>=0?.44:.33);
-      this.diagonal=soft(g*diagonal,1);this.splitPhase=splitPhase;this.drive=soft(g*drive,1);
+      const scaleGain=settings.reduced?.24:clamp(settings.motionGain??1,.08,1.35);
+      this.gain=smooth(this.gain,scaleGain,dt,.3);
+      this.drive=.72*Math.tanh(jet);this.localBeat=.68*Math.tanh(light);
+      // Stationary tempo cannot schedule a composition event. Big gestures use
+      // only tonal progress and a bounded, chosen-once tonal direction.
+      const h=cue.field||{}, t=clamp(h.progress??1);
+      const g=this.gain*(h.evidence||0),dir=h.direction||1;
+      this.accentCount=h.changes||0;
+      this.bloom=g*.60*envelope(t,.26,.23,.015,.48);
+      this.fold=g*.47*envelope(t,0,.24,.018,.34);
+      this.spin=g*dir*.47*envelope(t,.04,.50,.013,.44);
+      this.zoom=g*(.155*envelope(t,.24,.24,.02,.46)-.17*envelope(t,0,.14,.015,.21));
+      this.diagonal=g*.48*envelope(t,.29,.23,.025,.42);
+      this.splitPhase=ease((t-.28)/.68);
       return this;
-    }
-    pushAccent(scale,amount,type){
-      this.accentDirection=-this.accentDirection;
-      this.events.push({at:this.t,scale,amount,type,dir:this.accentDirection});
-      this.lastAccent=this.t;this.accentCount++;
     }
   }
   class Flight {
-    constructor(){
+    constructor(seed){
       this.t=0;this.distance=0;this.phase=0;this.warp=1.26;this.pulse=0;this.downbeat=-99;this.strike=0;this.arc=.0;
-      this.bass=0;this.driveBass=0;this.mid=0;this.high=0;this.energy=0;
+      this.bass=0;this.driveBass=0;this.stageEnergy=0;this.mid=0;this.high=0;this.energy=0;
       this.floor=.016;this.env=.0;this.previous=null;this.fluxMean=.01;this.deviation=.012;
       this.beats=0;this.lastBeat=-99;this.periods=[];this.bpm=0;
       this.age=0;this.lastCue=0;this.lastCueBeat=0;this.section=0;this.sectionSlow=0;this.kick=0;this.kickFast=0;this.kickSlow=0;this.kickNoise=.018;this.kickPrior=null;
-      this.field=new HarmonicField();this.available=false;
+      this.field=new HarmonicField(seed);this.available=false;
       this.gesture=new Choreography();this.toneRegister=58;this.kind='idle';this.history=[];this.onset=false;this.layers=new MotionLanes();
     }
     update(dt,source={},settings={}){
@@ -183,13 +162,14 @@
       this.kick*=Math.exp(-dt*7.6);
       this.layers.update(dt,source,this.kick);
       this.field.update(dt,source,this.layers,settings);
-      this.gesture.update(dt,{onset:this.onset,harmony:this.field.changes,period:median(this.periods),strength:Math.min(1,this.kick+.14*this.energy)},settings);
+      this.gesture.update(dt,{onset:this.onset,field:this.field,period:median(this.periods),strength:Math.min(1,this.kick+.14*this.energy)},settings);
       this.toneRegister=smooth(this.toneRegister,this.field.note,dt,.95);
       const reduced=!!settings.reduced, inspect=!!settings.inspect;
       this.driveBass=smooth(this.driveBass,this.bass,dt,.44);
       this.arc=smooth(this.arc,.55*this.mid+.35*this.energy+.10*this.high,dt,.62);
-      const speedTarget=1.26 + this.driveBass*.67+this.energy*.54+this.gesture.drive*.47;
-      this.warp=smooth(this.warp,speedTarget,dt,speedTarget>this.warp?.59:1.15);
+      this.stageEnergy=smooth(this.stageEnergy,.58*this.driveBass+.42*this.energy,dt,1.4);
+      const speedTarget=1.26+this.stageEnergy*.59;
+      this.warp=smooth(this.warp,speedTarget,dt,speedTarget>this.warp?1.15:1.65);
       this.distance+=dt*this.warp*(reduced?1.11:4.10)*(inspect?.16:1);
       this.phase+=dt*(.48+.44*this.mid)*this.warp;
       return this;

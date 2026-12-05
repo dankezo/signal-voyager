@@ -61,12 +61,14 @@ void main(){
   let canvas=document.getElementById('flight-canvas');
   const display=window.VoyagerUI?.settings || {};
   const reduced=matchMedia('(prefers-reduced-motion: reduce)');
-  let settings={scene:'auto',accent:[.38,.85,.80],variant:9,sensitivity:1,quality:'auto',trails:true,
+  let settings={accent:[.38,.85,.80],variant:9,sensitivity:1,quality:'auto',trails:true,
     inspect:false,paused:false,reduced:reduced.matches,...display};
   const event=(name,detail)=>window.dispatchEvent(new CustomEvent(name,{detail}));
   window.addEventListener('voyager:settings',e=>{settings={...settings,...e.detail};drawOnce=true;});
   reduced.addEventListener?.('change',e=>{settings.reduced=e.matches;});
-  const f=new window.VoyagerFlight.Flight(), rig=new window.VoyagerFlight.ChaseCamera();
+  const seedArray=new Uint32Array([0x316259]);
+  window.crypto?.getRandomValues?.(seedArray);
+  const f=new window.VoyagerFlight.Flight(seedArray[0]), rig=new window.VoyagerFlight.ChaseCamera();
   let drawOnce=true,hostFPS=0;
   if(typeof window.wallpaperRegisterAudioListener==='function'){
     const previous=window.wallpaperPropertyListener||{}, prior=previous.applyGeneralProperties;
@@ -214,11 +216,13 @@ void main(){
       for(const [k,x] of Object.entries({seconds:f.t,distance:f.distance,kick:g.drive,
         beatAge:Math.min(99,f.t-f.lastBeat),treble:f.layers.treble,motionBass:f.layers.bass,
         motionMid:f.layers.mid,motionSpark:f.layers.spark,variation:opts.key*.027,
-        pitch:f.toneRegister,contour:0,morph:hf.progress,diagonal:g.diagonal,splitPhase:g.splitPhase})){
+        pitch:f.toneRegister,contour:0,morph:hf.progress,diagonal:g.diagonal,splitPhase:g.splitPhase,localBeat:g.localBeat})){
         if(sky.u[k]!=null)gl.uniform1f(sky.u[k],x);
       }
       for(const [k,x] of Object.entries({oldA:hf.from.slice(0,4),newA:hf.to.slice(0,4),oldB:hf.from.slice(4),newB:hf.to.slice(4)}))
         gl.uniform4fv(sky.u[k],x);
+      if(sky.u.topologyOld!=null)gl.uniform4fv(sky.u.topologyOld,hf.topologyOld);
+      if(sky.u.topologyNew!=null)gl.uniform4fv(sky.u.topologyNew,hf.topologyNew);
       if(sky.u.gesture!=null)gl.uniform4f(sky.u.gesture,g.bloom,g.fold,g.spin,g.zoom);
       gl.uniform1i(sky.u.tier,opts.tier);
       gl.uniform3fv(sky.u.accent,opts.accent);
@@ -258,7 +262,7 @@ void main(){
       f.update(paused?0:rawDt,audio,settings);
       const aspect=w/h, accent=settings.accent||[.38,.85,.8], optVariant=Math.max(0,Math.min(999,Number(settings.variant??9)));
       if(optVariant!==variant)shipMesh(optVariant);
-      const thrust=Math.min(1,f.gesture.drive*1.15+f.gesture.bloom*.19+f.layers.bass*.37+f.energy*.16);
+      const thrust=Math.min(1,f.gesture.drive*.87+f.layers.bass*.33+f.energy*.20);
       let activeSky;
       try{activeSky=worldProgram();}
       catch(e){console.error(e);canvasError.hidden=false;canvasError.textContent='The GPU could not compile the continuum shader.';cancelAnimationFrame(raf);return;}
@@ -274,7 +278,7 @@ void main(){
       gl.uniform1i(composite.u.frameImage,0);
       gl.uniform2f(composite.u.aspectScale,w/h,1);
       gl.uniform3fv(composite.u.edgeColor,accent);
-      gl.uniform1f(composite.u.flow,f.distance);gl.uniform1f(composite.u.thrust,thrust);
+      gl.uniform1f(composite.u.flow,f.distance);gl.uniform1f(composite.u.thrust,f.energy*.34+f.field.motion*.15);
       gl.uniform1f(composite.u.spark,Math.min(1,f.layers.spark+.22*f.layers.treble));
       gl.uniform1f(composite.u.flightFx,settings.inspect?0:(settings.reduced?.20:1));
       gl.drawArrays(gl.TRIANGLES,0,3);
@@ -316,12 +320,13 @@ void main(){
         gl.uniformMatrix4fv(plume.u.model,false,model);gl.uniformMatrix4fv(plume.u.viewProjection,false,vp);
         gl.uniform3fv(plume.u.exhaust,accent);gl.uniform1f(plume.u.time,f.t);gl.uniform1f(plume.u.power,thrust);
         gl.drawArrays(gl.TRIANGLES,0,pi/5);
-        let count=0,total=tier===0?15:29;const stream=3.55+thrust*6.8;
+        let count=0,total=24;const stream=4.1+f.energy*4.2;
         for(const j of m.jets){
           for(let i=0;i<total;i++){
-            const u=(i/total+.42*f.distance/stream)%1, phase=i*17.69+f.t*.72;
+            const u=(i/total+.15*f.distance)%1, phase=i*17.69+f.t*.58;
             const spread=.018+.39*u*u;
-            const strength=(1-blend)*(1-u)**1.75*(.32+thrust*.56)*(.75+.25*Math.sin(phase));
+            const entry=Math.min(1,u/.105),alpha=entry*entry*(3-2*entry);
+            const strength=alpha*(1-blend)*(1-u)**1.75*(.32+thrust*.56)*(.75+.25*Math.sin(phase));
             const off=count*5;
             jetsData.set([j[0]+Math.cos(phase)*spread+.17*u*Math.sin(travel*.67-u*4.5),
               j[1]+Math.sin(phase)*spread,j[2]-.12-u*stream,strength,.36*u],off);count++;
@@ -340,7 +345,7 @@ void main(){
           bins:audio.bins,bpm:f.bpm,title:audio.title||'',source:audio.kind||'',available:audio.available,
           quality:settings.quality,drawScale:scale,paused,inspect,ready:true});
       }
-      window.Voyager={rendered:true,rendererHealthy:true,gpuRecovery:losses,motion:{kick:f.layers.kick,bass:f.layers.bass,mid:f.layers.mid,treble:f.layers.treble,spark:f.layers.spark},triangles:m.triangles,parts:m.chunks,gesture:[f.gesture.bloom,f.gesture.fold,f.gesture.spin,f.gesture.zoom,f.gesture.diagonal],accents:f.gesture.accentCount,morph:f.field.progress,reconfigurations:f.field.changes,tone:f.field.detected,pitch:f.field.note,
+      window.Voyager={rendered:true,rendererHealthy:true,gpuRecovery:losses,motion:{kick:f.layers.kick,bass:f.layers.bass,mid:f.layers.mid,treble:f.layers.treble,spark:f.layers.spark},triangles:m.triangles,parts:m.chunks,gesture:[f.gesture.bloom,f.gesture.fold,f.gesture.spin,f.gesture.zoom,f.gesture.diagonal],localBeat:f.gesture.localBeat,form:f.field.topologyNew.slice(),accents:f.gesture.accentCount,morph:f.field.progress,reconfigurations:f.field.changes,tone:f.field.detected,pitch:f.field.note,
         seconds:f.t,distance:f.distance,beats:f.beats,drive:f.warp,thrust,scale,sceneResolution:[sw,sh],canvasResolution:[w,h],
         camera:eye,shipPosition:lastShipPos,inspect};
     }

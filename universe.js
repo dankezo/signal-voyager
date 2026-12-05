@@ -10,6 +10,8 @@ uniform vec2 resolution;
 uniform vec3 accent;
 uniform float seconds,distance,kick,beatAge,motionBass,motionMid,motionSpark,treble,variation,pitch,contour,morph;
 uniform vec4 oldA,newA,oldB,newB;
+uniform vec4 topologyOld,topologyNew;
+uniform float localBeat;
 uniform vec4 gesture; // bloom, fold, spin radians, signed zoom
 uniform float diagonal,splitPhase;
 uniform int tier;
@@ -23,6 +25,49 @@ float glassPoly(vec2 q,vec2 size,float chip){
 }
 float roof(vec2 q){
  return 1.-max(abs(q.y),max(abs(q.x)+.43*q.y,abs(q.x)*.74-.62*q.y));
+}
+float strut(vec2 p,vec2 a,vec2 b,float width){
+ vec2 d=b-a, r=p-a;
+ return width-length(r-d*clamp(dot(r,d)/dot(d,d),0.,1.));
+}
+float organelle(vec2 q,vec2 center,vec2 stretch,float wall){
+ vec2 p=(q-center)/stretch;
+ float radius=length(p)+.095*p.x*p.y;
+ return max((wall-abs(radius-.77))*.83,(.21-length(p-vec2(.13,-.085)))*.52);
+}
+// Four different signed fields share coordinates; family changes move through their intersections.
+float grammar(int family,vec2 q,vec3 k){
+ if(family==0){
+    float plate=mix(roof(q),glassPoly(q,vec2(1.),k.y),k.x);
+    float cutDistance=abs(q.x*.60-q.y*.29+.15*(k.z-.5));
+    return min(plate,max(cutDistance-(.010+.14*k.y),.46-abs(q.y)));
+ }
+ if(family==1){
+    // Elliptical keystone ribs open onto black space.
+    float w=.082+.105*k.y;
+    vec2 a=vec2(q.x*.87,q.y+.11);
+    float ribs=w-abs(length(vec2(a.x,a.y*.81))-(.76+.11*k.x));
+    float web=w*.65-abs(length(vec2(a.x+.18,a.y*.91))-(.50+.12*k.z));
+    float arch=max(ribs,web);
+    return max(min(arch,a.y+.59),min(.085-abs(abs(a.x)-.76),.41-abs(a.y+.50)));
+ }
+ if(family==2){
+    // Three nonconcentric shells with an offset seed at the heart of each.
+    float big=organelle(q,vec2(.05,.05),vec2(.64+.20*k.x,.95),.095+.14*k.y);
+    float left=organelle(q,vec2(-.62,.30-.41*k.z),vec2(.41,.50+.25*k.x),.091+.097*k.y);
+    float right=organelle(q,vec2(.69,.23*k.z-.27),vec2(.36+.15*k.x,.56),.083+.08*k.y);
+    return max(big,max(left,right));
+ }
+ // Articulated conductive tree with separate crown, root and offshoots.
+ float width=.047+.075*k.y;
+ vec2 fork=vec2(-.16+.34*k.z,.11), joint=vec2(.38,.29+.28*k.x);
+ vec2 root=vec2(-.97,-.55+k.z*.22), crown=vec2(.96,.71+.17*k.z);
+ float skeleton=max(strut(q,root,fork,width*1.38),strut(q,fork,joint,width));
+ skeleton=max(skeleton,strut(q,joint,crown,width*.78));
+ skeleton=max(skeleton,strut(q,fork,vec2(-.57,.85),width*.76));
+ skeleton=max(skeleton,strut(q,joint,vec2(.69,-.76+.36*k.x),width*.70));
+ skeleton=max(skeleton,strut(q,vec2(-.46,-.32),vec2(-.12,-.88),width*.54));
+ return max(skeleton,max(.126-length(q-fork),.099-length(q-joint)));
 }
 vec3 blackglassInk(float deck, float bias){
  vec3 ocean=mix(vec3(.0015,.11,.24),vec3(.015,.76,.88),bias);
@@ -86,6 +131,7 @@ void main(){
    float lag=.43*depth+.17*curl+.105*smoothstep(2.,16.,r);
    float t=smoothstep(lag,lag+.24,morph);
    vec4 A=mix(oldA,newA,t), B=mix(oldB,newB,t);
+   vec4 T=clamp(mix(topologyOld,topologyNew,t),0.,1.);
    float splitWave=splitStrength*lineAt(depth-(1.-splitPhase)*.88,4.8);
    float twist=i*.109+(hz-.5)*.66+.34*(A.x-.5)+gesture.z*(.87-.56*depth);
    float steps=hz<.26?4.:(hz<.76?5.:7.);
@@ -105,19 +151,43 @@ void main(){
    float drift=.10+.115*B.z;
    vec2 sideshift=vec2(-drift,.10+tile*.10)*mix(.64,1.,1.-depth);
    vec2 lng=vec2(.86+.72*hz,.29+.39*tile)*(1.+radiant*.32);
-   float family=step(.46,hz);
-   float front=mix(roof(g/lng),glassPoly(g,lng,B.y),family);
-   float back=mix(roof((g-sideshift)/lng),glassPoly(g-sideshift,lng,B.y),family);
+   // Stable IDs stay out of the morph; tonal coordinates sweep through family space.
+   float identity=hash(vec3(i*.71,sector*.51,8.31));
+   float familyPhase=4.*identity+2.35*(T.x-.5)+.70*(T.z-.5)+.34*(A.x-.5);
+   float familyR=fract(familyPhase);
+   int family=int(mod(floor(familyPhase),4.));
+   int nextFamily=(family+1)%4;
+   float joinFamily=smoothstep(.33,.73,familyR);
+   vec3 tuning=vec3(.29*hz+.71*T.y,.37*tile+.63*T.z,.26*identity+.74*T.w);
+   // Hollow structures get room for inner chambers rather than stay slit-like.
+   vec2 size=lng*vec2(1.0+.19*(T.w-.5),1.42+.89*T.y);
+   vec2 normalizedG=g/size;
+   vec2 rearG=(g-sideshift)/size;
+   float front=-.48,back=-.48;
+   if(max(abs(normalizedG.x),abs(normalizedG.y))<1.59){
+     if(joinFamily<.999){
+       front=grammar(family,normalizedG,tuning);
+       back=grammar(family,rearG,tuning);
+     }
+     if(joinFamily>.001){
+       float otherFront=grammar(nextFamily,normalizedG,tuning);
+       float otherBack=grammar(nextFamily,rearG,tuning);
+       if(joinFamily>.999){front=otherFront;back=otherBack;}
+       else {front=mix(front,otherFront,joinFamily);back=mix(back,otherBack,joinFamily);}
+     }
+   }
    float lip=max(front,back);
    // Irregular small glass trapezoids between the primary blocks rather than repeat their silhouette.
    vec2 shardUV=vec2(v.x*.90+v.y*.35,v.y*1.25-v.x*.18)*vec2(1.35,1.87)+vec2(hz,sector*.09);
    vec2 shardId=floor(shardUV), shardQ=fract(shardUV)-.5;
    float bit=hash(vec3(shardId,i+4.));
    vec2 chipQ=rot(bit*5.4+tile)*shardQ;
-   float small=glassPoly(chipQ,vec2(.23+.14*bit,.065+.12*hz),.76)*.68;
+   float chipForm=glassPoly(chipQ,vec2(.23+.14*bit,.065+.12*hz),.76)*.43;
+   float capsule=(.105+.063*hz-length(chipQ*vec2(.75,1.30)))*1.6;
+   float small=mix(chipForm,capsule,T.w);
    if(bit<.31||v.x<.64||v.x>4.85||v.y>2.05)small=-.52;
    vec2 spar=fract(shardUV*2.77+tile)-.5;
-   float pin=(.14-abs(spar.x)*1.4-abs(spar.y)*.74)*1.7;
+   float pin=(.12-abs(spar.x)*1.43-abs(spar.y)*.84)*1.7;
    if(bit<.56||v.x<.85||v.x>5.55||v.y>2.0)pin=-.52;
    float form=max(lip,max(small,pin));
    if(form<-.040)continue;
@@ -132,16 +202,21 @@ void main(){
    float facetID=hash(vec3(gid,900.+step(1.,tri.x+tri.y)+tile));
    float riser=tri.x*.44+tri.y*.56;
    float join=min(min(min(tri.x,1.-tri.x),min(tri.y,1.-tri.y)),abs(tri.x+tri.y-1.));
-   float seam=lineAt(join,36.);
+   float crystal=(family==0?1.:0.)*(1.-joinFamily)+(nextFamily==0?1.:0.)*joinFamily;
+   float seam=lineAt(join,36.)*crystal;
+   float etch=lineAt(abs(fract((normalizedG.y+.38*normalizedG.x)*7.2+hz)-.5),24.)*(1.-crystal);
    float polish=pow(max(0.,cos(g.x*7.1-g.y*9.+hz*7.+seconds*.36)),10.);
    float deck=inkDeck(tile,hz);
    float warmEdge=step(.86,hash(vec3(i,sector,3.16)));
    vec3 body=blackglassInk(deck,.24+.49*facetID);
    vec3 glintInk=blackglassInk(mix(deck,2.,warmEdge),.84);
-   vec3 c=body*mix(.16+.25*backRim,.16+.39*facetID+.18*riser,face);
-   c+=glintInk*(edge*(.57+.26*radiant)+seam*face*.155+polish*face*.19);
+   float material=.34+.29*crystal*facetID+.09*crystal*riser;
+   vec3 c=body*mix(.13+.22*backRim,material,face);
+   c+=glintInk*(edge*(.55+.22*radiant)+seam*face*.155+etch*face*.10+polish*face*.15);
+   float conduit=step(.85,fract(identity*34.+sector*.37))*(1.-crystal*.58);
+   c+=glintInk*localBeat*(.17*conduit*etch*max(0.,front)+.065*conduit*edge);
    if(small>lip)c=blackglassInk(inkDeck(bit+.24,tile),.56+.29*bit)*(.28+.36*lineAt(small,35.));
-   if(pin>max(lip,small))c=blackglassInk(deck,.90)*(.41+.24*radiant);
+   if(pin>max(lip,small))c=blackglassInk(deck,.90)*(.32+.20*radiant+.72*localBeat*step(.79,bit));
    c+=mix(glintInk,accent,.13)*splitWave*(.10+.20*edge);
    float alpha=opacity*(.47+.29*(1.-depth));
    glass+=trans*c*alpha*(.70+.30*(1.-depth));
@@ -149,7 +224,7 @@ void main(){
  }
  vec3 c=glass+trans*sky;
  c+=vec3(.015,.089,.13)*splitStrength*lineAt(diagLine,.9)*.078;
- c+=vec3(.020,.005,.039)*motionSpark*exp2(-length(p)*3.3)*.07;
+
  frag=vec4(pow(max(vec3(0.),1.-exp(-c*1.36)),vec3(.49)),1.);
 }`;
 const composite=`#version 300 es
