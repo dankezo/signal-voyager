@@ -26,3 +26,21 @@ test('Manual selection starts then completes transition',()=>{
  for(let i=0;i<220;i++)f.update(1/60,{}, {scene:'orbit'});
  assert.equal(f.transition,1);
 });
+test('Rear chase is critically damped and ignores impulsive kick zoom',()=>{
+ const {ChaseCamera,spring}=require('../flight');
+ const rig=new ChaseCamera();let old,maxStep=0,maxBank=0;
+ for(let i=0;i<600;i++){
+  const pulse=i%30===0?1:0;
+  const c=rig.update({distance:i*.06,warp:1.1+2*pulse,pulse},1/60);
+  assert(c.eye[2]<-14,'camera stays behind the engine axis');
+  if(old)maxStep=Math.max(maxStep,Math.hypot(...c.eye.map((n,k)=>n-old.eye[k])));
+  maxBank=Math.max(maxBank,Math.abs(c.roll));
+  old=c;
+ }
+ assert(maxStep<.015,'kick cannot snap camera');
+ assert(maxBank<.060,'bank is restrained');
+ const a={value:0,velocity:0},b={value:0,velocity:0};
+ for(let i=0;i<30;i++)spring(a,1,1/60,.4);
+ for(let i=0;i<60;i++)spring(b,1,1/120,.4);
+ assert(Math.abs(a.value-b.value)<1e-10,'smoothing matches elapsed time rather than frame count');
+});

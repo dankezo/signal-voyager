@@ -7,14 +7,13 @@ void main(){vec4 w=model*vec4(position,1.);p=w.xyz;n=mat3(model)*normal;c=color;
 const VEIL_F=`#version 300 es
 precision highp float;
 in vec3 n,p,c;in float e;out vec4 frag;
-uniform vec3 eye,accent;uniform float thrust;uniform int sector;
+uniform vec3 eye,accent,ambiance;uniform float thrust;
 void main(){
  vec3 N=normalize(n); if(!gl_FrontFacing)N=-N;
  vec3 V=normalize(eye-p),L=normalize(vec3(-.68,.83,-.4)),B=normalize(vec3(.65,-.25,.57));
  float diff=max(dot(N,L),0.), rim=pow(1.-max(dot(N,V),0.),2.7);
  float spec=pow(max(dot(N,normalize(L+V)),0.),mix(25.,90.,max(c.r,c.g)));
  float bounce=max(dot(N,B),0.);
- vec3 ambiance=sector==1?vec3(.50,.26,.56):sector==2?vec3(.54,.49,.39):vec3(.29,.48,.56);
  vec3 base=pow(c,vec3(1.54));
  vec3 body=base*(vec3(.21,.24,.30)+.99*diff*vec3(1.,.96,.86)+ .49*bounce*ambiance);
  body+=spec*.36*mix(vec3(1.,.88,.70),accent,.24)+rim*(ambiance*.12+.115*accent);
@@ -43,7 +42,7 @@ void main(){vec2 p=(gl_PointCoord-.5)*2.;float r=dot(p,p);float a=(exp(-r*14.)*.
   const event=(name,detail)=>window.dispatchEvent(new CustomEvent(name,{detail}));
   window.addEventListener('voyager:settings',e=>{settings={...settings,...e.detail};drawOnce=true;});
   reduced.addEventListener?.('change',e=>{settings.reduced=e.matches;});
-  const f=new window.VoyagerFlight.Flight();
+  const f=new window.VoyagerFlight.Flight(), rig=new window.VoyagerFlight.ChaseCamera();
   let drawOnce=true,hostFPS=0;
   if(typeof window.wallpaperRegisterAudioListener==='function'){
     const previous=window.wallpaperPropertyListener||{}, prior=previous.applyGeneralProperties;
@@ -118,7 +117,7 @@ void main(){vec2 p=(gl_PointCoord-.5)*2.;float r=dot(p,p);float a=(exp(-r*14.)*.
     gl.bindFramebuffer(gl.FRAMEBUFFER,frame);
     gl.framebufferTexture2D(gl.FRAMEBUFFER,gl.COLOR_ATTACHMENT0,gl.TEXTURE_2D,color,0);
     gl.bindFramebuffer(gl.FRAMEBUFFER,null);
-    let m=null,variant=-1, sw=0,sh=0, scale=.62, fps=60,fpsClock=0, frames=0, budget=1.6;
+    let m=null,variant=-1, sw=0,sh=0, scale=.57, fps=60,fpsClock=0, frames=0, budget=1.6;
     let last=0, lastBroadcast=-1, lastShipPos=[0,0,0];
     const jetsData=new Float32Array(30*2*5);
     const mtx=(a,b)=>{const out=new Float32Array(16);for(let j=0;j<4;j++)for(let i=0;i<4;i++){
@@ -147,7 +146,7 @@ void main(){vec2 p=(gl_PointCoord-.5)*2.;float r=dot(p,p);float a=(exp(-r*14.)*.
       const d=Math.min(dpr,2048/width,1360/height);
       const w=Math.round(width*d),h=Math.round(height*d);
       if(canvas.width!==w||canvas.height!==h){canvas.width=w;canvas.height=h;}
-      const cap=which===2?1520:which===0?690:1060;
+      const cap=which===2?1520:which===0?650:900;
       const factor=Math.min(scale,cap/w,cap/h);
       const ww=Math.max(2,Math.ceil(w*factor)),hh=Math.max(2,Math.ceil(h*factor));
       if(sw!==ww||sh!==hh){
@@ -165,6 +164,7 @@ void main(){vec2 p=(gl_PointCoord-.5)*2.;float r=dot(p,p);float a=(exp(-r*14.)*.
       const secs=ms*.001, rawDt=last?secs-last:1/60;
       if(last&&hostFPS&&rawDt<.96/hostFPS&&!drawOnce) return;
       last=secs;
+      if(document.hidden&&!drawOnce) return;
       const paused=!!settings.paused;
       if(paused&&!drawOnce)return;
       drawOnce=false;
@@ -174,15 +174,15 @@ void main(){vec2 p=(gl_PointCoord-.5)*2.;float r=dot(p,p);float a=(exp(-r*14.)*.
         if(fpsClock>=1.15){
           fps=frames/fpsClock;fpsClock=0;frames=0;
           if(!high&&!isLow&&secs>budget){
-            if(fps<35)scale=Math.max(.39,scale-.07);
-            else if(fps>55)scale=Math.min(.77,scale+.023);
+            if(fps<42)scale=Math.max(.33,scale-.065);
+            else if(fps>56)scale=Math.min(.70,scale+.016);
             budget=secs+2.0;
           }
         }
       }
       if(high) scale=.89;
       else if(isLow)scale=.48;
-      else scale=Math.min(.77,scale);
+      else scale=Math.min(.70,scale);
       const tier=high?2:isLow||scale<.54?0:1, {w,h,d}=resize(tier);
       const audio=window.VoyagerAudio?.sample(secs)||{available:false,bins:[]};
       f.update(paused?0:rawDt,audio,settings);
@@ -192,7 +192,7 @@ void main(){vec2 p=(gl_PointCoord-.5)*2.;float r=dot(p,p);float a=(exp(-r*14.)*.
       gl.bindFramebuffer(gl.FRAMEBUFFER,frame);gl.viewport(0,0,sw,sh);gl.disable(gl.DEPTH_TEST);gl.disable(gl.BLEND);
       gl.useProgram(sky.p);gl.bindVertexArray(blank);
       gl.uniform2f(sky.u.resolution,sw,sh);
-      for(const [k,x] of Object.entries({seconds:f.t,distance:f.distance,drive:f.warp,pulse:f.pulse,energy:f.energy,mid:f.mid,treble:f.high,variant,optVariant,transition:f.transition}))
+      for(const [k,x] of Object.entries({seconds:f.t,distance:f.distance,drive:f.warp,pulse:f.pulse,energy:f.energy,mid:f.mid,treble:f.high,variantKey:optVariant+f.journey*127,originKey:optVariant+f.fromJourney*127,transition:f.transition}))
         if(sky.u[k])gl.uniform1f(sky.u[k],x);
       gl.uniform3fv(sky.u.accent,accent);
       for(const [k,x] of Object.entries({sector:f.scene,originSector:f.from,tier}))gl.uniform1i(sky.u[k],x);
@@ -201,27 +201,29 @@ void main(){vec2 p=(gl_PointCoord-.5)*2.;float r=dot(p,p);float a=(exp(-r*14.)*.
       gl.useProgram(composite.p);gl.activeTexture(gl.TEXTURE0);gl.bindTexture(gl.TEXTURE_2D,color);
       gl.uniform1i(composite.u.frameImage,0);gl.drawArrays(gl.TRIANGLES,0,3);
       gl.clear(gl.DEPTH_BUFFER_BIT);gl.enable(gl.DEPTH_TEST);gl.depthMask(true);
-      const travel=f.phase, inspect=!!settings.inspect, portrait=aspect<.86;
-      const orbital=inspect?(camera.turn+f.t*(settings.reduced?.10:.36)+.45):.40+Math.sin(travel*.31)*.17;
-      const r=(inspect?(portrait?18.8:15.0):(portrait?22.5:15.2))-thrust*(inspect?.09:.82);
-      const eye=[Math.sin(orbital)*r, r*(inspect?.37+camera.tilt*.66:.32),-Math.cos(orbital)*r];
-      const aim=inspect?[0,.10,0]:[portrait?0:.64,portrait?.57:1.06,.44];
+      const travel=f.phase, portrait=aspect<.86;
+      const chase=rig.update(f,paused?1/48:rawDt,{inspect:settings.inspect,portrait,
+        reduced:settings.reduced,turn:camera.turn,tilt:camera.tilt,dragging:!!camera.drag});
+      const {eye,aim,body:pos,blend}=chase;
       const vp=mtx(perspective(portrait?.93:.76,aspect),view(eye,aim));
-      const motion=settings.reduced?.37:1;
-      const pos=inspect?[0,0,0]:[Math.sin(travel*.51)*.33*motion,Math.cos(travel*.78)*.15*motion,thrust*.7];
       lastShipPos=pos;
-      const model=transform(inspect?0:-.14+.13*Math.sin(travel*.44),inspect?0:(Math.sin(travel*.43)*.13+f.pulse*.045)*motion,inspect?0:.043*Math.cos(travel*.54),pos);
+      const model=transform(chase.yaw,chase.roll,chase.pitch,pos);
+      const inspect=!!settings.inspect;
       gl.useProgram(ship.p);gl.bindVertexArray(shipVao);
       gl.uniformMatrix4fv(ship.u.model,false,model);gl.uniformMatrix4fv(ship.u.viewProjection,false,vp);
-      gl.uniform3fv(ship.u.eye,eye);gl.uniform3fv(ship.u.accent,accent);gl.uniform1f(ship.u.thrust,.12+thrust);gl.uniform1i(ship.u.sector,f.scene);
+      gl.uniform3fv(ship.u.eye,eye);gl.uniform3fv(ship.u.accent,accent);gl.uniform1f(ship.u.thrust,.12+thrust);
+      const light=[[.29,.48,.56],[.50,.26,.56],[.54,.49,.39],[.25,.51,.67],[.58,.27,.34],[.48,.33,.65]];
+      const fade=f.transition*f.transition*(3-2*f.transition);
+      const a=light[f.from]||light[0],b=light[f.scene]||light[0];
+      gl.uniform3fv(ship.u.ambiance,a.map((x,i)=>x+(b[i]-x)*fade));
       gl.drawArrays(gl.TRIANGLES,0,m.triangles*3);
-      if(settings.trails!==false&&!inspect){
+      if(settings.trails!==false&&blend<.995){
         let count=0,total=tier===0?15:29;const stream=3.95+thrust*4.7;
         for(const j of m.jets){
           for(let i=0;i<total;i++){
             const u=(i/total+.42*f.distance/stream)%1, phase=i*17.69+f.t*.72;
             const spread=.015+.32*u*u;
-            const strength=(1-u)**1.75*(.32+thrust*.43)*(.75+.25*Math.sin(phase));
+            const strength=(1-blend)*(1-u)**1.75*(.32+thrust*.43)*(.75+.25*Math.sin(phase));
             const off=count*5;
             jetsData.set([j[0]+Math.cos(phase)*spread+.17*u*Math.sin(travel*.67-u*4.5),
               j[1]+Math.sin(phase)*spread,j[2]-.12-u*stream,strength,.36*u],off);count++;

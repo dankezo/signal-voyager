@@ -1,0 +1,23 @@
+name: Bug report
+description: Report a reproducible issue with the wallpaper or audio
+title: "[Bug]: "
+body:
+  - type: input
+    id: environment
+    attributes:
+      label: Version, OS, browser or wallpaper host
+      placeholder: "v0.1.0, Windows 11, Edge"
+    validations:
+      required: true
+  - type: dropdown
+    id: source
+    attributes:
+      label: Audio source
+      options: [None, Built-in demo, Local file, Wallpaper Engine system audio]
+  - type: textarea
+    id: reproduction
+    attributes:
+      label: Reproduction and expected behavior
+      description: Do not attach private audio, tokens, or account details.
+    validations:
+      required: true

@@ -2,7 +2,7 @@ SIGNAL VOYAGER v0.1
 Buồng lái desktop theo nhạc
 
 1. Giải nén toàn bộ ZIP.
-2. Mở index.html bằng Chrome/Edge có WebGL 2.
+2. Nếu có Signal-Voyager.exe: mở file đó, giữ các DLL và thư mục assets cạnh nó. F11 bật toàn màn hình, Esc thoát. Bản Web mở index.html bằng Chrome/Edge có WebGL 2.
 3. Bấm Demo audio hoặc Open audio để chọn nhạc trên máy.
 4. Bấm Inspect ship rồi kéo chuột để xoay quanh tàu 3D.
 5. H = ẩn / hiện buồng lái. I = đổi giữa bay và xem tàu.
@@ -10,7 +10,7 @@ Buồng lái desktop theo nhạc
    Widgets: lịch tuần, ghi chú và ghim link web.
 
 Nếu anh đã có Wallpaper Engine: import index.html vào editor dưới dạng Web wallpaper.
-Bridge nghe audio hệ thống chỉ hoạt động trong host hỗ trợ. Trình duyệt thường đọc file anh chọn hoặc nhạc demo, không tự nghe Spotify/app khác. Chưa thử trên Steam Wallpaper Engine hoặc GPU Windows thật. Dock v0.1 ghim trang web, chưa gom icon hay chạy app Windows.
+Bridge nghe audio hệ thống chỉ hoạt động trong Wallpaper Engine. App EXE và trình duyệt thường phát file anh chọn hoặc nhạc demo, không tự nghe Spotify/app khác. Chưa thử trong Steam Wallpaper Engine. Dock v0.1 ghim trang web, chưa gom icon hay chạy app Windows.
 
 Tàu và môi trường dựng bằng code. Không phụ thuộc CDN; audio không được upload.
 

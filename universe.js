@@ -7,7 +7,8 @@ const fragment=`#version 300 es
 precision highp float;
 in vec2 uv;out vec4 frag;
 uniform vec2 resolution;
-uniform float seconds,distance,drive,pulse,energy,mid,treble,variant,transition;
+uniform float seconds,distance,drive,pulse,energy,mid,treble,variantKey,originKey,transition;
+float variant;
 uniform int sector,originSector,tier;
 uniform vec3 accent;
 const float PI=3.14159265359;
@@ -136,7 +137,9 @@ vec3 orbit(vec2 p){
   }
   return bg+vec3(.034,.037,.060)*exp(-length(p-vec2(-.51,.37))*2.);
 }
+${root.VoyagerDimensions?.glsl || ''}
 void main(){
+  variant=variantKey;
   vec2 p=uv*2.-1.;p.x*=resolution.x/max(1.,resolution.y);
   vec2 o=p;p=spin(sin(seconds*.14)*.058)*p;
   vec3 ray=normalize(vec3(p.x+.07*sin(seconds*.16),p.y+.03,1.51));
@@ -144,13 +147,16 @@ void main(){
   if(transition<.998){
     float edge=transition*1.82-.43;
     float w=length(o*.72)+.12*noise3(vec3(p*2.,.45+variant))-.09*p.y;
-    if(w>edge)scene=originSector;
+    if(w>edge){scene=originSector;variant=originKey;}
     boundary=exp(-abs(w-edge)*31.)*.21*sin(transition*PI);
   }
   vec3 color;
   if(scene==0) color=crystal(p,ray);
   else if(scene==1) color=nebula(p,ray);
-  else color=orbit(p);
+  else if(scene==2) color=orbit(p);
+  else if(scene==3) color=mirrorRift(p,ray);
+  else if(scene==4) color=gravityWell(p,ray);
+  else color=fractalGate(p,ray);
   float angle=atan(p.y,p.x),radius=length(p),cell=angle*127.;
   float lane=h2(vec2(floor(cell),variant));
   float dart=fract(radius*(.29+lane*.26)-distance*(.025+.022*lane)+lane);

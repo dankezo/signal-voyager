@@ -10,7 +10,7 @@ function flag(value,fallback){return typeof value==='boolean'?value:fallback;}
 function validColor(value){return typeof value==='string'&&/^#[a-f\d]{6}$/i.test(value);}
 var incoming=read('settings',{});if(!incoming||typeof incoming!=='object')incoming={};
 var prefs={
- scene:enumVal(incoming.scene,['auto','crystal','nebula','orbit'],'auto'),
+ scene:enumVal(incoming.scene,['auto','crystal','nebula','orbit','rift','well','gate'],'auto'),
  color:validColor(incoming.color)?incoming.color:'#84ffe0',
  variant:Math.round(number(incoming.variant,0,19,0)),
  sensitivity:number(incoming.sensitivity,.35,2.2,1),
@@ -26,7 +26,7 @@ var state={scene:prefs.scene,accent:[.52,1,.88],variant:prefs.variant,sensitivit
 var scenic=false, drawer=null;
 var status=$('status');
 var audio=window.VoyagerAudio;
-var sceneNames={auto:['Deep field','AUTO','Autonomous route · Flight telemetry'],crystal:['Crystal fields','C–01','Crystalline belt · Flight telemetry'],nebula:['Nebula passage','N–02','Diffuse gas region · Flight telemetry'],orbit:['Orbital drift','O–03','Planetary approach · Flight telemetry']};
+var sceneNames={auto:['Deep field','AUTO','Autonomous route · Flight telemetry'],crystal:['Crystal fields','C–01','Crystalline belt · Flight telemetry'],nebula:['Nebula passage','N–02','Diffuse gas region · Flight telemetry'],orbit:['Orbital drift','O–03','Planetary approach · Flight telemetry'],rift:['Mirror rift','R–04','Prismatic fracture · Flight telemetry'],well:['Gravity well','G–05','Lensed accretion · Flight telemetry'],gate:['Fractal gate','F–06','Recursive architecture · Flight telemetry']};
 var formatTime=new Intl.DateTimeFormat(undefined,{hour:'2-digit',minute:'2-digit'});
 var formatDay=new Intl.DateTimeFormat(undefined,{weekday:'long',month:'long',day:'numeric'});
 var formatWeek=new Intl.DateTimeFormat(undefined,{weekday:'narrow'});
@@ -54,7 +54,7 @@ function bind(id,keyName,parser,event){
  else input.value=prefs[keyName];
  input.addEventListener(event||'change',function(){prefs[keyName]=parser(input);sync();});
 }
-bind('scene-setting','scene',function(e){return enumVal(e.value,['auto','crystal','nebula','orbit'],'auto');});
+bind('scene-setting','scene',function(e){return enumVal(e.value,['auto','crystal','nebula','orbit','rift','well','gate'],'auto');});
 bind('accent-setting','color',function(e){return validColor(e.value)?e.value:prefs.color;},'input');
 bind('variant-setting','variant',function(e){return number(e.valueAsNumber,0,19,0);},'input');
 bind('sensitivity-setting','sensitivity',function(e){return number(e.valueAsNumber,.35,2.2,1);},'input');

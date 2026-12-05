@@ -1,12 +1,16 @@
-✔ Ship is a deterministic, volumetric original mesh (37.452523ms)
-✔ Silence coasts without fabricated beats (3.837199ms)
-✔ Known 120 BPM bass pulses produce onsets, tempo and thrust (13.132ms)
-✔ Manual selection starts then completes transition (0.783853ms)
-ℹ tests 4
+✔ Silent fallback does not fabricate audio (6.290625ms)
+✔ Host input clamps real stereo data and expires old packets (3.168411ms)
+✔ Built-in demo generates PCM and pause stops analysis (661.050947ms)
+✔ Ship is a deterministic, volumetric original mesh (66.104484ms)
+✔ Silence coasts without fabricated beats (4.48094ms)
+✔ Known 120 BPM bass pulses produce onsets, tempo and thrust (13.995879ms)
+✔ Manual selection starts then completes transition (0.854734ms)
+✔ Rear chase is critically damped and ignores impulsive kick zoom (2.227926ms)
+ℹ tests 8
 ℹ suites 0
-ℹ pass 4
+ℹ pass 8
 ℹ fail 0
 ℹ cancelled 0
 ℹ skipped 0
 ℹ todo 0
-ℹ duration_ms 162.789519
+ℹ duration_ms 839.473025

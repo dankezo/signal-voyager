@@ -5,15 +5,15 @@
   const lerp=(a,b,t)=>a+(b-a)*t;
   const smooth=(a,b,dt,tau)=>lerp(a,b,1-Math.exp(-dt/tau));
   const median=arr=>{if(!arr.length)return 0;const s=arr.slice().sort((x,y)=>x-y);return s[s.length>>1];};
-  const order=['crystal','nebula','orbit'];
+  const order=['crystal','nebula','orbit','rift','well','gate'];
   class Flight {
     constructor(){
       this.t=0;this.distance=0;this.phase=0;this.warp=1;this.pulse=0;
-      this.bass=0;this.mid=0;this.high=0;this.energy=0;
+      this.bass=0;this.driveBass=0;this.mid=0;this.high=0;this.energy=0;
       this.floor=.016;this.env=.0;this.previous=null;this.fluxMean=.01;this.deviation=.012;
       this.beats=0;this.lastBeat=-99;this.periods=[];this.bpm=0;
       this.age=0;this.lastCue=0;this.lastCueBeat=0;this.section=0;this.sectionSlow=0;
-      this.scene=0;this.from=0;this.transition=1;this.mode='auto';this.available=false;
+      this.scene=0;this.from=0;this.journey=0;this.fromJourney=0;this.transition=1;this.mode='auto';this.available=false;
       this.kind='idle';this.history=[];this.onset=false;
     }
     update(dt,source={},settings={}){
@@ -82,20 +82,60 @@
         (Math.abs(this.section-this.sectionSlow)>.15||since>34);
       const idleJourney=since>31&&(!active||this.energy<.10);
       const longLeg=since>48&&active&&this.energy>.15;
-      if(requested<0 && (newPhrase||idleJourney||longLeg)) this.change((this.scene+1)%3);
+      if(requested<0 && (newPhrase||idleJourney||longLeg)) this.change((this.scene+1)%order.length,true);
       this.transition=Math.min(1,this.transition+dt/3.25);
       const reduced=!!settings.reduced, inspect=!!settings.inspect;
-      const speedTarget=1 + this.bass*.80+this.energy*.22+this.pulse*(reduced?.20:1.40);
-      this.warp=smooth(this.warp,speedTarget,dt,speedTarget>this.warp?.125:.69);
+      this.driveBass=smooth(this.driveBass,this.bass,dt,.44);
+      const speedTarget=1 + this.driveBass*.72+this.energy*.46+this.pulse*(reduced?.08:.35);
+      this.warp=smooth(this.warp,speedTarget,dt,speedTarget>this.warp?.34:.84);
       this.distance+=dt*this.warp*(reduced?1.11:2.78)*(inspect?.16:1);
       this.phase+=dt*(.48+.44*this.mid)*this.warp;
       return this;
     }
-    change(to){
+    change(to,nextLeg=false){
       if(to===this.scene) return;
-      this.from=this.scene;this.scene=to;this.transition=0;this.lastCue=this.t;this.lastCueBeat=this.beats;
+      this.from=this.scene;this.fromJourney=this.journey;
+      if(nextLeg&&to===0)this.journey++;
+      this.scene=to;this.transition=0;this.lastCue=this.t;this.lastCueBeat=this.beats;
     }
   }
-  const api={Flight,order,clamp,smooth};
+  // Closed-form critical damping: one step has the same elapsed-time trajectory
+  // as several smaller steps if the target is unchanged. No overshoot or kick-driven camera zoom.
+  function spring(state,target,dt,halfLife){
+    const w=1.67835/halfLife, off=state.value-target, j=state.velocity+w*off;
+    const decay=Math.exp(-w*dt);
+    state.value=target+(off+j*dt)*decay;
+    state.velocity=(state.velocity-w*j*dt)*decay;
+    return state.value;
+  }
+  class ChaseCamera{
+    constructor(){
+      this.modes={value:0,velocity:0};this.side={value:0,velocity:0};
+      this.rise={value:0,velocity:0};this.inertia={value:0,velocity:0};this.orbit=.44;this.inspect=false;this.az={value:.10,velocity:0};
+    }
+    update(f,dt,opt={}){
+      dt=clamp(dt,0,.085);
+      if(opt.inspect&&!this.inspect)this.orbit=.44;
+      this.inspect=!!opt.inspect;
+      const blend=clamp(spring(this.modes,this.inspect?1:0,dt,.46));
+      if(this.inspect&&!(opt.dragging||opt.reduced)) this.orbit+=dt*.32;
+      const motion=opt.reduced?.24:1, travel=f.distance||0;
+      const side=spring(this.side,Math.sin(travel*.062)*.34*motion,dt,.43);
+      const rise=spring(this.rise,Math.sin(travel*.073+.4)*.12*motion,dt,.37);
+      const inertia=spring(this.inertia,(f.warp-1)*.25,dt,.52);
+      const desired=this.inspect?this.orbit+(opt.turn||0):.10+side*.11;
+      const near=Math.atan2(Math.sin(desired-this.az.value),Math.cos(desired-this.az.value));
+      const angle=spring(this.az,this.az.value+near,dt,this.inspect?.33:.43);
+      const radius=lerp(opt.portrait?23:16.0,opt.portrait?19.8:15.,blend);
+      const body=[side*(1-blend),rise*(1-blend),inertia*(1-blend)];
+      const pitch=lerp(.268,.30+clamp(opt.tilt||0,-.55,.94)*.58,blend);
+      const eye=[Math.sin(angle)*radius+body[0]*.73,radius*pitch+body[1]*.71,
+        -Math.cos(angle)*radius+body[2]*.70];
+      const aim=[body[0],lerp(.96,.1,blend)+body[1],lerp(1.45,0,blend)+body[2]];
+      return {eye,aim,body,blend,pitch:Math.cos(travel*.077)*.024*motion*(1-blend),
+        yaw:(-.035+side*.12)*(1-blend),roll:(side*.054+Math.sin(travel*.104)*.027*motion)*(1-blend)};
+    }
+  }
+  const api={Flight,ChaseCamera,order,clamp,smooth,spring};
   if(typeof module!=='undefined')module.exports=api;if(root)root.VoyagerFlight=api;
 })(typeof window!=='undefined'?window:null);

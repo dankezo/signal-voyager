@@ -47,16 +47,16 @@ const window={VoyagerUI:{settings:{scene:mode,quality:'auto',inspect,variant:9}}
 const canvas={clientWidth:dims[0],clientHeight:dims[1],getContext(){return gl},addEventListener(k,f){cb[k]=f;},after(){}};
 const context=vm.createContext({window,document:{getElementById(){return canvas},createElement(){return {setAttribute(){},style:{}}}},matchMedia(){return {matches:false};},
  requestAnimationFrame(f){pending=f;return ++tick;},cancelAnimationFrame(){},devicePixelRatio:1,console,CustomEvent:class{constructor(name,options){this.name=name;this.detail=options.detail;}}});
-for(const name of ['flight','ship','universe','renderer']){
+for(const name of ['flight','ship','dimensions','universe','renderer']){
   let txt=fs.readFileSync(path.join(__dirname,'..',name+'.js'),'utf8');
   vm.runInContext(txt+'\n'+(name==='renderer'?'':'this.Voyager'+name[0].toUpperCase()+name.slice(1)+'=window.Voyager'+name[0].toUpperCase()+name.slice(1)+';'),context,{filename:name+'.js'});
 }
 const init=log;
 for(let i=0;i<=(movie?239:251);i++){
  log=[];
- if(movie&&i===60)cb['voyager:settings']({detail:{scene:'nebula'}});
- if(movie&&i===123)cb['voyager:settings']({detail:{scene:'orbit'}});
- if(movie&&i===172)cb['voyager:settings']({detail:{inspect:true}});
+ if(movie&&i===60)cb['voyager:settings']({detail:{scene:'rift'}});
+ if(movie&&i===135)cb['voyager:settings']({detail:{scene:'well'}});
+ if(movie&&i===194)cb['voyager:settings']({detail:{inspect:true}});
  pending(i*1000/(movie?24:60));
  if(movie||[0,1,251].includes(i))frames.push(log);
 }
