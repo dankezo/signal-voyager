@@ -4,11 +4,11 @@
 
 [Free download](../../releases/latest) · [Hướng dẫn tiếng Việt](BAT-DAU.txt) · [Changelog](CHANGELOG.md)
 
-![VEIL‑09 flying through Signal Foundry, a procedural megastructure](docs/signal-matrix.jpg)
+![VEIL‑09 flying through Prism Cathedral, a procedural megastructure](docs/prism-cathedral.png)
 
-*Rendered from the procedural mesh and GLSL scene, not an illustration or downloaded model.*
+*App render generated from the procedural mesh and GLSL scene, not a video or downloaded model.*
 
-A procedural 3D spacecraft, VEIL‑09, flies through six abstract procedural sectors: Signal Foundry, Crystal Fields, Mirror Rift, Fractal Gate, Phase Garden and Nebula Passage. The current route has no planet or black-hole maps. The runtime includes no video files or pre-rendered wallpaper frames. Shaders generate each frame from live time, geometry and the audio signal. The ship is an actual generated mesh (lofted hull, extruded wings, separate cockpit canopy and twin engine nacelles), not a 2D sprite, video overlay or downloaded model.
+A procedural 3D spacecraft, VEIL‑09, flies through six abstract procedural sectors: Prism Cathedral, Crystal Fields, Mirror Rift, Fractal Gate, Phase Garden and Nebula Passage. The current route has no planet or black-hole maps. The runtime includes no video files or pre-rendered wallpaper frames. Shaders generate each frame from live time, geometry and the audio signal. The ship is an actual generated mesh (lofted hull, extruded wings, separate cockpit canopy and twin engine nacelles), not a 2D sprite, video overlay or downloaded model.
 
 ## Start flying
 
@@ -24,22 +24,29 @@ No playback has to be active. Without a signal the ship cruises and changes sect
 
 It is not a chord recognizer, a strict BPM grid, or a guaranteed chorus detector.
 
+## Windows audio and live desktop
+
+- **Windows audio** analyzes the system's default playback output with WASAPI, including audio from an external player on that output. It is session-only and off until selected. Select it again to stop, or start the local file/demo instead. No microphone, WAV recording, audio upload, or track-title access.
+- **Settings → Start live wallpaper** puts the moving scene behind desktop icons. Right-click the tray icon to stop or reopen the preview. It does not change the configured Windows picture. This is an opt-in Explorer integration for one monitor, not a supported Microsoft wallpaper API. A changed or incompatible desktop returns to preview rather than forcing an overlay.
+
+[Microsoft WASAPI loopback overview](https://learn.microsoft.com/en-us/windows/win32/coreaudio/loopback-recording)
+
 ## Desktop cockpit
 
 Settings controls optional clock, song title, mini spectrum, calendar/note and a dock of web links. Use **Edit Layout** to position and resize widgets; lock the layout when done. To pin a link, add it in **Widgets**. Settings, text notes and links use browser local storage when supported. The renderer readout contains measured render FPS and draw geometry, not native CPU/RAM data. A web wallpaper cannot rearrange Windows desktop icons or launch native apps. The app does not access your OS calendar.
 
-**Set Windows wallpaper** captures a still frame from the flight and sets it as a Windows Picture after confirmation, with a guarded restore for the previous compatible picture. The standalone app does not set an animated Windows wallpaper; use the Wallpaper Engine import below for that.
+**Set Windows wallpaper** captures a still frame from the flight and sets it as a Windows Picture after confirmation, with a guarded restore for the previous compatible picture. This static option is independent of live wallpaper mode.
 
 ## Wallpaper Engine on Windows (optional)
 
-An existing Wallpaper Engine installation can import this distribution as a Web wallpaper. Put only the files in the runtime ZIP in a dedicated folder, then drag index.html onto **Create Wallpaper** in its editor. Test in the editor before making it your desktop. The adapter accepts its system audio callback; track metadata is available only when the Wallpaper Engine media integration is on and the player supplies it. A regular browser tab and the standalone EXE do not capture audio from other desktop apps. See the host's [Web import guide](https://docs.wallpaperengine.io/en/web/first/gettingstarted.html), [audio callback guide](https://docs.wallpaperengine.io/en/web/audio/visualizer.html), and [media integration guide](https://docs.wallpaperengine.io/en/web/audio/media.html).
+An existing Wallpaper Engine installation can import this distribution as a Web wallpaper. Put only the files in the runtime ZIP in a dedicated folder, then drag index.html onto **Create Wallpaper** in its editor. Test in the editor before making it your desktop. The adapter accepts its system audio callback; track metadata is available only when the Wallpaper Engine media integration is on and the player supplies it. A regular browser tab cannot capture audio from other desktop apps. The EXE has its own Windows output option without metadata. See the host's [Web import guide](https://docs.wallpaperengine.io/en/web/first/gettingstarted.html), [audio callback guide](https://docs.wallpaperengine.io/en/web/audio/visualizer.html), and [media integration guide](https://docs.wallpaperengine.io/en/web/audio/media.html).
 
 The Wallpaper Engine host callbacks are implemented and exercised with simulated input; this build has not been tested inside the installed Steam app. The Wallpaper Engine app itself is separate from this free download.
 
 ## Source map
 
 * **ship.js** — deterministic triangle mesh generation with normals, materials and twin engine anchors.
-* **universe.js / dimensions.js / anomaly.js / matrix.js** — sector routing, crystal and mirror architecture, volumetric nebula, recursive gates, folded caustics, and the Signal Foundry lattice.
+* **universe.js / dimensions.js / anomaly.js / matrix.js** — sector routing, crystal and mirror architecture, volumetric nebula, recursive gates, folded caustics, and the Prism Cathedral mosaic.
 * **flight.js** — adaptive onset detection, speed envelopes, world choreography independent of rendering.
 * **renderer.js** — WebGL 2 passes, full-resolution ship, lower/adaptive-resolution scenery, adjustable camera, additive particles.
 * **audio.js** — built-in synthesized track, browser-local audio playback and optional host callbacks.

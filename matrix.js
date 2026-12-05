@@ -114,35 +114,120 @@ vec2 mxStation(vec2 xy, float id, float z, float w, float seed, float slot){
   return vec2(structure,lip*(.73+.27*notch));
 }
 
-vec3 matrixLite(vec2 p,vec3 ray){
-  // Original procedural safety renderer. Analytical shell and fewer stations.
-  float z=mod(distance,16384.);
-  vec3 ro=vec3(.12*sin(z*.041),0.,z);
-  vec2 span=vec2(19.8,11.6);
-  float wall=mxCylinder(ro,ray,span),far=185.;
-  float end=min(wall,far);
-  vec3 q=ro+ray*end;
-  float angle=atan(q.y/span.y,q.x/span.x);
-  float rail=pow(.5+.5*cos(angle*8.),25.);
-  float crossRib=pow(.5+.5*cos(q.z*.38),14.);
-  float wave=mxEnvelope(q.z-z);
-  vec3 mint=mix(vec3(.11,.40,.48),accent,.35),bronze=vec3(.64,.24,.07);
-  vec3 mist=vec3(.009,.019,.039)+mint*.093*exp(-length(p)*2.);
-  vec3 c=mix(vec3(.018,.032,.054)+mint*(.14*rail+.089*crossRib+.35*rail*wave),mist,1.-exp(-end*.015));
-  float cell=floor(z/19.);
-  for(int i=0;i<9;i++){
-     float station=(cell+float(i))*19.+13., t=(station-z)/ray.z;
-     if(t<.7||t>end)continue;
-     vec2 x=(ro.xy+ray.xy*t)/span;
-     float a=atan(x.y,x.x),r=length(x),h=mxEnvelope(station-z);
-     float vane=.52+.44*sin(a*5.0+r*13.+station*.053+motionMid*.85);
-     float rim=1.-smoothstep(.017,.063,abs(r-.5-.17*vane-h*.14-motionBass*.08));
-     vec3 light=mix(mint,bronze,pow(vane,3.));
-     c+=light*rim*(.23+.68*h+motionSpark*.12)*exp(-t*.013);
-     if(r>.70+.12*vane+h*.1){c=mix(c,light*.18+vec3(.020,.039,.049),.74*exp(-t*.012));break;}
-  }
-  return c;
+
+
+float mxPrismEdge(vec2 a,vec2 b,vec2 p){
+  vec2 d=b-a,q=p-a;return d.x*q.y-d.y*q.x;
 }
+vec3 mxPrismTriangle(vec2 p,vec2 a,vec2 b,vec2 c){
+  float inv=1./max(.0001,mxPrismEdge(a,b,c));
+  return vec3(mxPrismEdge(b,c,p),mxPrismEdge(c,a,p),mxPrismEdge(a,b,p))*inv;
+}
+vec3 mxPrismHue(float h){
+  return .48+.43*cos(6.2831853*(h+vec3(.03,.35,.67)));
+}
+float mxPrismGem(vec2 q,vec2 size){
+  q=abs(q/size);return 1.-max(max(q.x,q.y),.71*(q.x+q.y));
+}
+vec3 matrixLite(vec2 p,vec3 ray){
+  // Projected optical brocade: flat analytic intersections at nine depths.
+  // Macro leaves/gems, differently sized cutwork and veined glass, no ray march.
+  float style=mod(floor(variant+.5),3.);
+  bool glassLeaf=style<.5, emberGlass=style>.5&&style<1.5;
+  float z=mod(distance,9400.);
+  float slice=floor(z/12.);
+  float bass=clamp(motionBass,0.,1.), spark=clamp(motionSpark,0.,1.);
+  float centerDark=exp(-dot(p*vec2(.70,1.05),p*vec2(.70,1.05))*1.10);
+  vec3 nearTint=glassLeaf?vec3(.37,.12,.55):emberGlass?vec3(.61,.22,.08):vec3(.10,.37,.60);
+  vec3 deepTint=glassLeaf?vec3(.065,.43,.62):emberGlass?vec3(.16,.26,.56):vec3(.51,.16,.42);
+  vec3 ember=glassLeaf?vec3(.71,.32,.26):emberGlass?vec3(.84,.43,.115):vec3(.29,.59,.35);
+  float vel=.024*sin(seconds*.36)+.020*motionMid;
+  float az=atan(ray.y,ray.x);
+  float beams=pow(max(0.,.5+.5*cos(az*7.+2.3*length(p)+vel*8.)),6.);
+  vec3 background=vec3(.007,.008,.022)+mix(nearTint,deepTint,centerDark)*(.023+.054*beams+.045*centerDark);
+  vec3 color=vec3(0.); float trans=1.;
+  float period=glassLeaf?1.04719755:emberGlass?1.25663706:.78539816;
+  for(int i=0;i<9;i++){
+    float index=slice+float(i);
+    float n=h(vec3(index,variant*.17+12.,4.2));
+    float plane=index*12.+10.2;
+    float d=(plane-z)/ray.z;
+    if(d<1.8||d>109.)continue;
+    float crest=(plane-z-(2.5+beatAge*39.))/7.;
+    float wave=exp(-crest*crest)*exp(-beatAge*.68)*max(kick*.95,bass*.42);
+    float turn=.137*index+vel+.19*n+motionMid*.075*(.5-n)+.20*wave;
+    float which=floor((az-turn)/period+.5);
+    vec2 u=spin(-turn-which*period)*(ray.xy*d/vec2(4.45,3.9));
+    float fold=step(0.,u.y);u.y=abs(u.y);
+    u.y*=1.18+(.32+style*.08)*n;
+    u.x-=.19*wave;
+    float shard=h(vec3(which,index,variant*.21+5.1));
+    float span=.65+(.49+shard*.18)/(1.+d*.046);
+    float taper=.83+n*.38;
+    float fadeLead=smoothstep(2.0,5.6,d);
+    vec2 b=vec2((glassLeaf?2.08:1.61)*taper,.083+(fold-.5)*.068);
+    vec2 c=vec2((glassLeaf?1.19:1.04)*taper,span*(.71+shard*.30));
+    vec3 bary=mxPrismTriangle(u,vec2(.25+.13*n,.024),b,c);
+    float mainB=min(bary.x,min(bary.y,bary.z));
+    // Lateral cuts break up the broad blade silhouette, leaving leaded joints.
+    float crossCut=floor(u.x*(glassLeaf?3.3:4.1)+n*.64);
+    float notch=smoothstep(.70,.98,fract(u.x*2.61+u.y*2.4+n*.94));
+    mainB-=notch*max(0.,.072-mainB*.20);
+    float jewel=h(vec3(which,floor(u.x*.92),index+.64));
+    vec2 j=vec2(fract(u.x*.88+n*.64)-.5,
+          u.y-(.28+.25*jewel)-u.x*(glassLeaf?.17:.081));
+    j=spin((emberGlass?-.44:.63)+.16*(shard-.5)+.04*wave)*j;
+    float mosaic=mxPrismGem(j,vec2(.124+.09*jewel,.101+.072*n));
+    mosaic*=smoothstep(.30,.55,u.x);
+    if(jewel<.26||u.x<.52||u.x>3.15+n*.81)mosaic=-1.;
+    vec2 g=vec2(u.x*5.4,u.y*4.45)+vec2(n*4.71,shard*2.21);
+    vec2 gg=fract(g)-.5;
+    float chip=h(vec3(floor(g),index+5.9));
+    float fleck=mxPrismGem(gg,vec2(.075+.13*chip,.061+.14*n))*step(.54,chip);
+    if(chip<.72||u.x<.39||u.x>4.8||u.y>.48+u.x*.15)fleck=-1.;
+    float tileBody=max(mainB,max(mosaic*.15,fleck*.11));
+    if(tileBody<-.014)continue;
+    bool cutGlass=mainB>=max(mosaic*.15,fleck*.11);
+    bool inlay=mosaic>=fleck;
+    float feather=.007+.007*min(1.,d*.015);
+    float cover=smoothstep(-feather,feather,tileBody)*fadeLead;
+    float lead=1.-smoothstep(.012,.044,max(0.,tileBody));
+    float reflected=min(abs(bary.x-bary.y),min(abs(bary.y-bary.z),abs(bary.z-bary.x)));
+    vec2 il=vec2(bary.x-bary.y,bary.y-bary.z);
+    vec2 field=il*vec2(glassLeaf?4.0:5.1,glassLeaf?2.38:3.45)+vec2(n*.79,fold*.31);
+    vec2 f=fract(field);
+    float id=h(vec3(floor(field),crossCut*.41+index));
+    float triangle=step(1.,f.x+f.y);
+    float join=min(min(f.x,1.-f.x),min(abs(f.x+f.y-1.),min(f.y,1.-f.y)));
+    float filigree=(1.-smoothstep(.014,.052,join))*(cutGlass?1.:.36);
+    float leafBank=clamp(.27+.37*id+triangle*.23+fold*.13,.03,.97);
+    float facet=cutGlass?leafBank:inlay?.28+.55*jewel:.51+.37*chip;
+    float reflectivity=cutGlass?.50+.50*cos(dot(bary,vec3(2.,-3.,7.))+index*.44+motionMid):
+      .53+.47*cos((j.x+j.y)*6.0+shard*5.);
+    float spec=pow(max(0.,reflectivity),4.0)*(.2+.75*facet);
+    float throat=exp(-d*.022);
+    float distanceHue=smoothstep(3.,60.,d);
+    vec3 glass=mix(nearTint,deepTint,distanceHue);
+    float hv=glassLeaf?.78:emberGlass?.03:.50;
+    vec3 spectral=mxPrismHue(hv+shard*.16+n*.10+id*.20+(fold-.5)*.12+facet*.16);
+    vec3 cut=mix(glass,spectral,cutGlass?.34+.19*wave:.57+.16*wave);
+    if(emberGlass&&!cutGlass)cut=mix(cut,ember,.40+.22*jewel);
+    vec3 edge=mix(glass,spectral,.45+.10*reflectivity);
+    float crack=cutGlass?1.-smoothstep(.005,.035,reflected):0.;
+    float fine=filigree*(.074+spark*.09)*throat;
+    vec3 reflectedLight=glass*(.24+facet*.64)+cut*(spec*.69+.13+id*.15);
+    reflectedLight+=edge*(lead*(.27+.28*wave)+crack*.10+fine);
+    reflectedLight+=ember*pow(.5+.5*cos(f.y*8.+index*.42),8.)*.053;
+    float tileStrength=cutGlass?.99:inlay?.74:.51;
+    float opacity=min(.70,cover*tileStrength*(.32+.22*facet+.17*lead)*(.55+.45*throat));
+    color+=trans*(reflectedLight*opacity*(.70+.35*throat)+edge*lead*cover*.054*tileStrength);
+    trans*=1.-opacity;
+    if(trans<.055)break;
+  }
+  float mote=stars(p*vec2(1.03,.89),72.,variant*.18+38.);
+  return color+background*trans+deepTint*(mote*.12+(1.-trans)*.028);
+}
+
 vec3 matrixWorld(vec2 p,vec3 ray){
   float z=mod(distance,16384.);
   vec3 ro=vec3(.30*sin(z*.041),.16*cos(z*.049),z);

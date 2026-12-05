@@ -74,6 +74,7 @@
 <footer class="command">
  <div class="sound-source"><span class="source-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M3 10v4m4-7v10m5-14v18m5-14v10m4-7v4"/></svg></span><div><p class="eyebrow">SIGNAL INPUT</p><p id="track-title">Listening for a source</p></div></div>
  <div class="transport">
+   <button class="action" id="system-output" type="button" aria-pressed="false" title="Analyze the Windows default output on this PC; no recording or upload" hidden>Windows audio</button>
    <button class="action primary" id="demo" type="button"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m8 5 12 7-12 7z"/></svg><span>Demo audio</span></button>
    <button class="action" id="choose" type="button"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v12m-4-8 4-4 4 4M4 14v6h16v-6"/></svg><span>Open audio</span></button>
    <button class="action icon-only" id="audio-pause" type="button" aria-label="Pause audio" title="Pause audio" disabled><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5v14m6-14v14"/></svg></button>
@@ -88,7 +89,7 @@
  <div class="drawer-head"><div><p class="eyebrow">FLIGHT DECK</p><h2 id="settings-title">Cockpit settings</h2></div><button class="close" id="close-settings" type="button" aria-label="Close settings">×</button></div>
  <div class="drawer-scroll">
  <fieldset><legend>Flight configuration</legend>
-   <label>Flight route <select id="scene-setting"><option value="auto">Auto · starts in Signal Foundry</option><option value="matrix">Signal Foundry</option><option value="crystal">Crystal fields</option><option value="nebula">Nebula passage</option><option value="rift">Mirror rift</option><option value="gate">Fractal gate</option><option value="garden">Phase garden</option></select></label>
+   <label>Flight route <select id="scene-setting"><option value="auto">Auto · starts in Prism Cathedral</option><option value="matrix">Prism Cathedral</option><option value="crystal">Crystal fields</option><option value="nebula">Nebula passage</option><option value="rift">Mirror rift</option><option value="gate">Fractal gate</option><option value="garden">Phase garden</option></select></label>
    <label for="dwell-setting">Time per world <output id="dwell-value"></output></label><input id="dwell-setting" type="range" min="20" max="240" step="5" value="20"><small class="dwell-hint">Minimum in Auto; waits briefly for a musical accent.</small>
    <label>Accent color <input id="accent-setting" type="color" value="#84ffe0"></label>
    <label>Variation <output id="variant-value"></output></label><input type="range" aria-label="Variation" id="variant-setting" min="0" max="19" step="1" value="0">
@@ -104,7 +105,7 @@
    <label><span>Calendar and note</span><input id="calendar-setting" type="checkbox" checked></label>
    <label><span>Website dock</span><input id="dock-setting" type="checkbox" checked></label>
  </fieldset>
- <section class="native-tools" id="native-tools" hidden><button type="button" class="line-button" id="desktop-wallpaper">Set / Restore Windows wallpaper</button><p class="muted">Sets a static snapshot of this scene. Use the button again to restore the previous wallpaper.</p></section>
+ <section class="native-tools" id="native-tools" hidden><button type="button" class="line-button" id="live-wallpaper">Start live wallpaper</button><p class="muted">Runs behind desktop icons. Stop or reopen from the Windows tray.</p><button type="button" class="line-button" id="desktop-wallpaper">Set / Restore Windows wallpaper</button><p class="muted">Sets a static snapshot of this scene. Use the button again to restore the previous wallpaper.</p></section>
  <div class="help"><span><kbd>H</kbd> Scenic mode</span><span><kbd>I</kbd> Inspect ship</span><span><kbd>Esc</kbd> Close panels</span></div>
  </div>
 </aside>

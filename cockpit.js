@@ -27,7 +27,7 @@ var state={scene:prefs.scene,accent:[.52,1,.88],variant:prefs.variant,dwell:pref
 var scenic=false, drawer=null;
 var status=$('status');
 var audio=window.VoyagerAudio;
-var sceneNames={matrix:['Signal Foundry','M–01','Procedural drive vessels · Flight telemetry'],auto:['Deep field','AUTO','Autonomous route · Flight telemetry'],crystal:['Crystal fields','C–01','Crystalline belt · Flight telemetry'],nebula:['Nebula passage','N–02','Diffuse gas region · Flight telemetry'],rift:['Mirror rift','R–04','Prismatic fracture · Flight telemetry'],gate:['Fractal gate','F–06','Recursive architecture · Flight telemetry'],garden:['Phase garden','P–07','Folded caustics · Flight telemetry']};
+var sceneNames={matrix:['Prism Cathedral','M–01','Kaleidoscopic architecture · Flight telemetry'],auto:['Deep field','AUTO','Autonomous route · Flight telemetry'],crystal:['Crystal fields','C–01','Crystalline belt · Flight telemetry'],nebula:['Nebula passage','N–02','Diffuse gas region · Flight telemetry'],rift:['Mirror rift','R–04','Prismatic fracture · Flight telemetry'],gate:['Fractal gate','F–06','Recursive architecture · Flight telemetry'],garden:['Phase garden','P–07','Folded caustics · Flight telemetry']};
 var formatTime=new Intl.DateTimeFormat(undefined,{hour:'2-digit',minute:'2-digit'});
 var formatDay=new Intl.DateTimeFormat(undefined,{weekday:'long',month:'long',day:'numeric'});
 var formatWeek=new Intl.DateTimeFormat(undefined,{weekday:'narrow'});
@@ -275,7 +275,19 @@ function nativeBridge(){
  var host=window.chrome&&window.chrome.webview;
  return window.VoyagerNative===true&&host&&typeof host.postMessage==='function'?host:null;
 }
-function refreshNative(){$('native-tools').hidden=!nativeBridge();}
+function refreshNative(){
+ var host=nativeBridge(), output=$('system-output');
+ $('native-tools').hidden=!host;
+ if(output){
+  output.hidden=!host;
+  output.setAttribute('aria-pressed',String(!!window.VoyagerAudio?.state().desktop));
+ }
+}
+$('system-output')?.addEventListener('click',()=>{window.VoyagerAudio?.toggleOutput();refreshNative();});
+window.addEventListener('voyager:audio',refreshNative);
+$('live-wallpaper')?.addEventListener('click',function(){
+ var bridge=nativeBridge();if(bridge)bridge.postMessage('signal-voyager:live-wallpaper');
+});
 $('desktop-wallpaper').addEventListener('click',function(){
  var bridge=nativeBridge();if(bridge)bridge.postMessage('signal-voyager:desktop-wallpaper');
 });
@@ -390,7 +402,7 @@ window.addEventListener('voyager:telemetry',function(e){
  var geometry=typeof d.triangles==='number'&&Number.isFinite(d.triangles)?' · '+Math.round(d.triangles).toLocaleString()+' drawn triangles':'';
  $('runtime-info').textContent='Browser render'+policy+geometry+(d.paused?' · paused':'');
  var beacon=$('kick-beacon'); if(beacon) beacon.style.opacity=String(.13+.87*Math.min(1,d.kick||0));
- var source=audio?audio.state():null, live=source&&!source.paused&&(source.mode==='file'||source.mode==='demo'||(source.mode==='system'&&audio.sample().available));
+ var source=audio?audio.state():null, live=source&&!source.paused&&(source.mode==='file'||source.mode==='demo'||((source.mode==='system'||source.mode==='desktop')&&audio.sample().available));
  var stream=$('input-status');stream.textContent=live?'LIVE':'STANDBY';stream.classList.toggle('live',Boolean(live));
  paint(d.bins||(audio?audio.sample().bins:null));
 });

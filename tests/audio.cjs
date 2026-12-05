@@ -11,10 +11,12 @@ function filter(input,type,frequency,qDb){
  return out;
 }
 const tone=(hz,amplitude,len=8192)=>Float32Array.from({length:len},(_,i)=>amplitude*Math.sin(2*Math.PI*hz*i/rate));
-function load(host){
+function load(host,native){
+ let webMessage;const sent=[];
  let time=1, output, receiver, media, raw=new Float32Array(8192), spectrum=new Float32Array(1024).fill(-Infinity);
  const filters=[], analysers=[];
  const window={dispatchEvent(){},addEventListener(){}};
+ if(native){window.VoyagerNative=true;window.chrome={webview:{postMessage:m=>sent.push(m),addEventListener:(id,f)=>{if(id==='message')webMessage=f;}}};}
  if(host){
   window.wallpaperRegisterAudioListener=f=>receiver=f;
   window.wallpaperRegisterMediaPropertiesListener=f=>media=f;
@@ -54,7 +56,7 @@ function load(host){
  window.AudioContext=Ctx;
  const v={window,performance:{now:()=>time},CustomEvent:class{},Audio:FakeElement,URL:{createObjectURL:()=> 'blob:mock',revokeObjectURL(){}}};
  vm.runInNewContext(fs.readFileSync(require('node:path').join(__dirname,'..','audio.js'),'utf8'),v);
- return {audio:window.VoyagerAudio,advance:t=>time+=t,receiver,media,filters,analysers,pcm:x=>raw=x,db:x=>spectrum=x,output:()=>output};
+ return {audio:window.VoyagerAudio,sent,nativeMessage:m=>webMessage?.({data:m}),advance:t=>time+=t,receiver,media,filters,analysers,pcm:x=>raw=x,db:x=>spectrum=x,output:()=>output};
 }
 test('Silent fallback does not fabricate audio',()=>{
  const {audio}=load(false);const s=audio.sample();
@@ -114,4 +116,26 @@ test('Logged FFT bins from low, mid and high tones route to different motion lan
  assert(low.bass>.3 && low.mid<.04 && low.treble<.04);
  assert(mid.mid>.10 && mid.bass<.01 && mid.treble<.01);
  assert(high.treble>.10 && high.bass<.01 && high.mid<.01);
+});
+
+test('Windows output is opt-in, carries only fresh band envelopes, and stops when choosing a file',async()=>{
+ const {audio,sent,nativeMessage,advance}=load(false,true);
+ const payload={type:'voyager-system',status:'active',rms:.08,kickLevel:.06,bands:Array(64).fill(.22)};
+ nativeMessage(payload);
+ assert.equal(audio.sample().available,false);
+ assert.deepEqual(sent,[]);
+ audio.toggleOutput();assert.equal(sent.at(-1),'signal-voyager:system-audio-on');
+ assert.equal(audio.sample().available,false);
+ nativeMessage(payload);
+ const live=audio.sample();
+ assert.equal(live.available,true);assert.equal(live.kind,'desktop');
+ assert.equal(live.rms,.08);assert.equal(live.kickLevel,.06);
+ assert(Math.abs(live.bins[31]-.22)<.001);
+ advance(501);assert.equal(audio.sample().available,false);
+ nativeMessage(payload);assert.equal(audio.sample().available,true);
+ await audio.file({name:'example.wav'});
+ assert.equal(sent.at(-1),'signal-voyager:system-audio-off');
+ nativeMessage(payload);assert.equal(audio.sample().kind,'file');
+ audio.toggleOutput();nativeMessage({type:'voyager-system',status:'off'});
+ assert.equal(audio.state().desktop,false);assert.equal(audio.sample().available,false);
 });

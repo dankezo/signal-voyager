@@ -48,6 +48,43 @@ function release(){
 function fallback(){
  release();state.mode=state.expectedSystem?'system':'none';state.title=state.expectedSystem?(state.systemTitle||'System audio'):'';state.paused=false;bins.fill(0);emit();
 }
+var desktop={selected:false,status:'off',at:-Infinity,bands:new Float32Array(64),rms:0,kick:0};
+function outputBridge(){
+ var w=window.chrome&&window.chrome.webview;
+ return window.VoyagerNative===true&&w&&typeof w.postMessage==='function'?w:null;
+}
+function stopOutput(){
+ if(!desktop.selected)return;
+ desktop.selected=false;desktop.status='off';desktop.at=-Infinity;
+ var w=outputBridge();if(w)w.postMessage('signal-voyager:system-audio-off');
+}
+function toggleOutput(){
+ var w=outputBridge();if(!w)return;
+ if(desktop.selected){stopOutput();fallback();return;}
+ release();desktop.selected=true;desktop.status='starting';desktop.at=-Infinity;
+ state.mode='desktop';state.title='Windows output (local only)';state.paused=false;
+ w.postMessage('signal-voyager:system-audio-on');emit();
+}
+function attachOutput(){
+ var w=outputBridge();
+ if(!w||typeof w.addEventListener!=='function')return;
+ w.addEventListener('message',function(event){
+  var e=event.data;if(!e||e.type!=='voyager-system'||!desktop.selected)return;
+  if(e.status==='off'){desktop.selected=false;desktop.status='off';desktop.at=-Infinity;fallback();return;}
+  var prev=desktop.status;desktop.status=e.status;
+  if(e.status==='active'&&Array.isArray(e.bands)&&e.bands.length===64){
+   for(var i=0;i<64;i++)desktop.bands[i]=unit(e.bands[i]);
+   desktop.rms=unit(e.rms);desktop.kick=unit(e.kickLevel);desktop.at=performance.now();
+  }else{desktop.at=-Infinity;}
+  if(prev!==desktop.status){
+   state.title=e.status==='active'?'Windows output (local only)':
+    e.status==='listening'?'Listening for Windows audio':
+    e.status==='starting'?'Connecting to Windows audio':'Windows audio output unavailable';
+   emit();
+  }
+ });
+}
+attachOutput();
 var clip=null;
 function sound(c){
  if(clip&&clip.sampleRate===c.sampleRate)return clip;
@@ -79,13 +116,13 @@ function sound(c){
 }
 async function demo(){
  try{
-  var c=setup();await c.resume();release();var start=c.createBufferSource();start.buffer=sound(c);start.loop=true;start.connect(state.gains);state.node=start;state.mode='demo';state.title='Beacon Loop · 95 BPM';state.paused=false;start.start();emit();
+  stopOutput();var c=setup();await c.resume();release();var start=c.createBufferSource();start.buffer=sound(c);start.loop=true;start.connect(state.gains);state.node=start;state.mode='demo';state.title='Beacon Loop · 95 BPM';state.paused=false;start.start();emit();
  }catch(e){fallback();emit(e.message);}
 }
 async function file(f){
  if(!f)return;
  try{
-  var c=setup();await c.resume();release();
+  stopOutput();var c=setup();await c.resume();release();
   var el=new Audio();state.element=el;el.loop=true;el.preload='auto';state.url=URL.createObjectURL(f);el.src=state.url;
   var media=c.createMediaElementSource(el);media.connect(state.gains);state.media=media;state.title=f.name;state.mode='file';state.paused=false;
   await el.play();emit();
@@ -93,6 +130,7 @@ async function file(f){
 }
 async function toggle(){
  try{
+  if(state.mode==='desktop'){toggleOutput();return;}
   if(state.mode==='file'&&state.element){
    if(state.paused){await state.context.resume();await state.element.play();state.paused=false;}
    else{state.element.pause();state.paused=true;}
@@ -105,6 +143,9 @@ async function toggle(){
 }
 function sample(){
  bins.fill(0);
+ if(state.mode==='desktop'&&desktop.status==='active'&&performance.now()-desktop.at<500){
+  bins.set(desktop.bands);return {bins:bins,available:desktop.rms>.0002,kind:'desktop',title:state.title,rms:desktop.rms,kickLevel:desktop.kick};
+ }
  if(state.mode==='system'&&state.system&&performance.now()-state.systemAt<750){
    for(var i=0;i<bins.length;i++)bins[i]=state.system[i];
    return {bins:bins,available:true,title:state.title,kind:state.mode};
@@ -138,7 +179,7 @@ function register(){
   emit();
  }catch(_){state.expectedSystem=false;state.mode='none';state.title='';}
 }
-window.VoyagerAudio={sample:sample,demo:demo,file:file,toggle:toggle,fallback:fallback,state:function(){return {title:state.title,mode:state.mode,paused:state.paused,wallpaper:state.expectedSystem};}};
+window.VoyagerAudio={sample:sample,demo:demo,file:file,toggle:toggle,toggleOutput:toggleOutput,fallback:fallback,state:function(){return {title:state.title,mode:state.mode,paused:state.paused,wallpaper:state.expectedSystem,desktop:desktop.selected};}};
 register();
 if(state.expectedSystem&&typeof window.wallpaperRegisterMediaPropertiesListener==='function'){
  try{
@@ -150,5 +191,5 @@ if(state.expectedSystem&&typeof window.wallpaperRegisterMediaPropertiesListener=
   });
  }catch(_){}
 }
-window.addEventListener('pagehide',function(){if(state.url) URL.revokeObjectURL(state.url);});
+window.addEventListener('pagehide',function(){stopOutput();if(state.url) URL.revokeObjectURL(state.url);});
 })();

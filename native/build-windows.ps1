@@ -2,7 +2,7 @@
 param(
     [string]$SourceRoot = (Split-Path -Parent $PSScriptRoot),
     [string]$OutputDir = (Join-Path (Split-Path -Parent $PSScriptRoot) 'dist'),
-    [string]$Version = '0.1.1',
+    [string]$Version = '0.1.2',
     [string]$SdkCache = (Join-Path $env:TEMP 'SignalVoyagerNative'),
     [switch]$Package
 )
@@ -62,9 +62,10 @@ foreach ($name in $assetNames) {
 $exe = Join-Path $stage 'Signal-Voyager.exe'
 $core = Join-Path $stage 'Microsoft.Web.WebView2.Core.dll'
 $win = Join-Path $stage 'Microsoft.Web.WebView2.WinForms.dll'
-$hostCs = Join-Path $PSScriptRoot 'VoyagerHost.cs'
+$hostSources = @('VoyagerHost.cs','DesktopAttachment.cs','SystemAudio.cs','WindowsAudioBridge.cs') |
+    ForEach-Object { Join-Path $PSScriptRoot $_ }
 $manifest = Join-Path $PSScriptRoot 'VoyagerHost.manifest'
-& $compiler /nologo /target:winexe /platform:x64 /optimize+ /debug- /utf8output "/win32manifest:$manifest" "/out:$exe" /reference:System.dll /reference:System.Windows.Forms.dll /reference:System.Drawing.dll "/reference:$core" "/reference:$win" $hostCs
+& $compiler /nologo /target:winexe /platform:x64 /optimize+ /debug- /utf8output "/win32manifest:$manifest" "/out:$exe" /reference:System.dll /reference:System.Windows.Forms.dll /reference:System.Drawing.dll "/reference:$core" "/reference:$win" @hostSources
 if ($LASTEXITCODE -ne 0 -or !(Test-Path -LiteralPath $exe -PathType Leaf)) { throw "Native compilation failed with exit code $LASTEXITCODE." }
 Copy-Item -LiteralPath (Join-Path $PSScriptRoot 'README-WINDOWS.txt') -Destination $stage
 $hashes = Get-ChildItem -LiteralPath $stage -File -Recurse | Sort-Object FullName | ForEach-Object {

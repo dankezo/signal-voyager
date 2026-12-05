@@ -1,4 +1,4 @@
-SIGNAL VOYAGER v0.1.1
+SIGNAL VOYAGER v0.1.2
 Buồng lái desktop theo nhạc
 
 1. Giải nén toàn bộ ZIP.
@@ -10,11 +10,11 @@ Buồng lái desktop theo nhạc
    Widgets: lịch tuần, ghi chú và ghim link web.
 
 Nếu anh đã có Wallpaper Engine: import index.html vào editor dưới dạng Web wallpaper.
-Bridge nghe audio hệ thống chỉ hoạt động trong Wallpaper Engine. App EXE và trình duyệt thường phát file anh chọn hoặc nhạc demo, không tự nghe Spotify/app khác. Chưa thử trong Steam Wallpaper Engine. Dock v0.1 ghim trang web, chưa gom icon hay chạy app Windows.
+Bản EXE: bấm Windows audio để nghe âm thanh từ thiết bị phát mặc định trên máy. App chỉ phân tích tại chỗ, không lưu âm thanh. Bản Web chỉ nhận nhạc hệ thống khi mở trong host tương thích như Wallpaper Engine.
 
 Tàu và môi trường dựng bằng code. Không phụ thuộc CDN; audio không được upload.
 
 
 Nút X của app đưa Signal Voyager xuống khay Windows cạnh đồng hồ. Nếu chưa thấy icon, bấm dấu ^. Menu Open để hiện lại; Exit để tắt hẳn.
 Edit Layout để kéo và đổi kích thước, Lock để khóa.
-Set Windows wallpaper đặt một ảnh tĩnh của cảnh; chuyển động thật sau icon Desktop vẫn dùng Wallpaper Engine.
+Để nền chuyển động sau các icon: Settings > Start live wallpaper. Dừng hoặc mở lại app từ khay Windows. Chế độ live yêu cầu một màn hình và Explorer tương thích; nút đặt ảnh tĩnh vẫn là lựa chọn riêng.

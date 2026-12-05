@@ -12,8 +12,8 @@ using Microsoft.Web.WebView2.WinForms;
 [assembly: System.Reflection.AssemblyTitle("Signal Voyager")]
 [assembly: System.Reflection.AssemblyDescription("Audio-reactive procedural space wallpaper")]
 [assembly: System.Reflection.AssemblyProduct("Signal Voyager")]
-[assembly: System.Reflection.AssemblyVersion("0.1.1.0")]
-[assembly: System.Reflection.AssemblyFileVersion("0.1.1.0")]
+[assembly: System.Reflection.AssemblyVersion("0.1.2.0")]
+[assembly: System.Reflection.AssemblyFileVersion("0.1.2.0")]
 
 namespace SignalVoyager.Native
 {
@@ -39,7 +39,7 @@ namespace SignalVoyager.Native
         }
     }
 
-    internal sealed class VoyagerWindow : Form
+    internal sealed partial class VoyagerWindow : Form
     {
         private const string Host = "signal-voyager.local";
         private const string Home = "https://signal-voyager.local/index.html";
@@ -49,7 +49,11 @@ namespace SignalVoyager.Native
         private readonly Timer watchdog;
         private readonly NotifyIcon tray;
         private readonly ContextMenuStrip trayMenu;
-        private readonly ToolStripMenuItem setWallpaperItem, restoreWallpaperItem;
+        private readonly ToolStripMenuItem setWallpaperItem, restoreWallpaperItem, liveWallpaperItem, stopLiveWallpaperItem;
+        private readonly Timer liveWatch;
+        private LiveDesktopSurface liveSurface;
+        private DesktopAttachment liveAttachment;
+        private bool liveBusy, livePreviousScenic;
         private readonly Icon trayIcon;
         private bool smokeStarted, fullscreen, exitRequested, pageReady, hidOnce, wallpaperBusy;
         private int visibilityGeneration;
@@ -77,6 +81,8 @@ namespace SignalVoyager.Native
             Controls.Add(web);
             Controls.Add(loading);
             loading.BringToFront();
+            liveWatch = new Timer { Interval = 1250 };
+            liveWatch.Tick += delegate { CheckLiveWallpaper(); };
             watchdog = new Timer { Interval = 30000 };
             watchdog.Tick += delegate { watchdog.Stop(); Fail("Timed out starting the flight renderer."); };
             if (smokeReport == null)
@@ -87,14 +93,19 @@ namespace SignalVoyager.Native
                 trayMenu.Items.Add("Open Signal Voyager", null, delegate { RestoreWindow(); });
                 trayMenu.Items.Add("Hide to tray", null, delegate { HideToTray(); });
                 trayMenu.Items.Add(new ToolStripSeparator());
+                liveWallpaperItem = (ToolStripMenuItem)trayMenu.Items.Add("Start live wallpaper...", null, async delegate { await StartLiveWallpaperAsync(true); });
+                stopLiveWallpaperItem = (ToolStripMenuItem)trayMenu.Items.Add("Stop live wallpaper / Open preview", null, delegate { RestoreWindow(); });
+                trayMenu.Items.Add(new ToolStripSeparator());
                 setWallpaperItem = (ToolStripMenuItem)trayMenu.Items.Add("Set static desktop frame...", null, async delegate { await SetStaticWallpaperAsync(); });
                 restoreWallpaperItem = (ToolStripMenuItem)trayMenu.Items.Add("Restore previous wallpaper", null, delegate { RestoreWallpaper(); });
                 trayMenu.Items.Add(new ToolStripSeparator());
                 trayMenu.Items.Add("Exit Signal Voyager", null, delegate { exitRequested = true; Close(); });
                 trayMenu.Opening += delegate
                 {
-                    setWallpaperItem.Enabled = pageReady && !wallpaperBusy;
-                    restoreWallpaperItem.Enabled = !wallpaperBusy && File.Exists(WallpaperStatePath);
+                    liveWallpaperItem.Enabled = pageReady && !wallpaperBusy && !liveBusy && liveAttachment == null;
+                    stopLiveWallpaperItem.Enabled = liveAttachment != null;
+                    setWallpaperItem.Enabled = pageReady && !wallpaperBusy && liveAttachment == null;
+                    restoreWallpaperItem.Enabled = !wallpaperBusy && liveAttachment == null && File.Exists(WallpaperStatePath);
                 };
                 tray = new NotifyIcon { Text = "Signal Voyager", Icon = trayIcon, ContextMenuStrip = trayMenu, Visible = true };
                 tray.MouseDoubleClick += delegate(object sender, MouseEventArgs e) { if (e.Button == MouseButtons.Left) RestoreWindow(); };
@@ -105,6 +116,7 @@ namespace SignalVoyager.Native
                         e.Cancel = true;
                         HideToTray();
                     }
+                    else StopLiveWallpaper();
                 };
             }
             Shown += InitializeAsync;
@@ -153,12 +165,13 @@ namespace SignalVoyager.Native
 
         private async void SuspendWhileHidden(int generation)
         {
-            if (!pageReady || web.CoreWebView2 == null || Visible || IsDisposed) return;
+            if (!pageReady || web.CoreWebView2 == null || Visible || IsDisposed || liveAttachment != null) return;
+            if (outputMonitor != null) SetSystemOutput(false);
             try
             {
                 var core = web.CoreWebView2;
                 await core.TrySuspendAsync();
-                if (!IsDisposed && (Visible || generation != visibilityGeneration)) core.Resume();
+                if (!IsDisposed && (Visible || liveAttachment != null || generation != visibilityGeneration)) core.Resume();
             }
             catch (InvalidOperationException) { }
             catch (COMException) { }
@@ -167,12 +180,137 @@ namespace SignalVoyager.Native
         private void RestoreWindow()
         {
             if (IsDisposed || exitRequested) return;
+            StopLiveWallpaper();
             ++visibilityGeneration;
             if (WindowState == FormWindowState.Minimized) WindowState = FormWindowState.Normal;
             web.Visible = true;
             Show();
             if (web.CoreWebView2 != null && web.CoreWebView2.IsSuspended) web.CoreWebView2.Resume();
             Activate();
+        }
+
+        private async Task<bool> StartLiveWallpaperAsync(bool confirm)
+        {
+            if (tray == null || !pageReady || wallpaperBusy || liveBusy || liveAttachment != null ||
+                IsDisposed || web.CoreWebView2 == null) return false;
+            liveBusy = true;
+            LiveDesktopSurface surface = null;
+            DesktopAttachment placement = null;
+            try
+            {
+                if (confirm)
+                {
+                    RestoreWindow();
+                    var choice = MessageBox.Show(this,
+                        "Play the flight behind the desktop icons on this monitor until Signal Voyager exits? " +
+                        "This preview feature uses the Windows Explorer desktop layer and never changes your saved wallpaper. " +
+                        "Use Stop live wallpaper or Open from the tray to return to the preview.",
+                        "Start live wallpaper", MessageBoxButtons.OKCancel, MessageBoxIcon.Question, MessageBoxDefaultButton.Button2);
+                    if (choice != DialogResult.OK) return false;
+                }
+                if (fullscreen) ToggleFullscreen();
+                var core = web.CoreWebView2;
+                if (core.IsSuspended) core.Resume();
+                surface = new LiveDesktopSurface(BackColor);
+                string error;
+                if (!DesktopAttachment.TryAttach(surface, web.Handle, out placement, out error))
+                {
+                    if (confirm) WallpaperNotice(error, MessageBoxIcon.Information);
+                    return false;
+                }
+
+                var previous = await core.ExecuteScriptAsync(
+                    "(()=>{const u=window.VoyagerUI;if(!u||typeof u.getScenic!=='function'||typeof u.setScenic!=='function'||!window.Voyager?.rendered)return null;" +
+                    "const value=!!u.getScenic();u.setScenic(true);document.body.classList.add('scenic-capture');window.VoyagerDesktopLive=true;return value;})()");
+                if (previous != "false" && previous != "true")
+                {
+                    if (confirm) WallpaperNotice("The preview is not ready for live wallpaper yet.", MessageBoxIcon.Warning);
+                    return false;
+                }
+                if (IsDisposed || exitRequested) return false;
+                livePreviousScenic = previous == "true";
+                liveSurface = surface;
+                liveAttachment = placement;
+                surface = null;
+                placement = null;
+                // Keep the same browser, audio and flight state. The shell only owns a
+                // disposable non-activating surface, never the preview/tray Form.
+                Controls.Remove(web);
+                liveSurface.Controls.Add(web);
+                web.Dock = DockStyle.Fill;
+                web.Enabled = false;
+                web.Visible = true;
+                liveSurface.Show();
+                if (!liveAttachment.Place() || !liveAttachment.IsHealthy)
+                    throw new InvalidOperationException("Explorer did not keep the wallpaper surface behind the icons.");
+                ++visibilityGeneration;
+                Hide();
+                liveWatch.Start();
+                if (confirm) tray.ShowBalloonTip(2200, "Live wallpaper started", "Use the Signal Voyager tray icon to stop it or return to the preview.", ToolTipIcon.Info);
+                return true;
+            }
+            catch (Exception)
+            {
+                StopLiveWallpaper();
+                if (confirm) WallpaperNotice("The live wallpaper could not attach safely. The normal preview is still available.", MessageBoxIcon.Warning);
+                return false;
+            }
+            finally
+            {
+                if (placement != null) placement.Dispose();
+                if (surface != null) surface.Dispose();
+                liveBusy = false;
+            }
+        }
+
+        private void CheckLiveWallpaper()
+        {
+            if (liveAttachment == null || liveBusy || liveAttachment.IsHealthy) return;
+            StopLiveWallpaper();
+            SuspendWhileHidden(visibilityGeneration);
+            if (tray != null) tray.ShowBalloonTip(3400, "Live wallpaper stopped",
+                "The desktop layer or monitor changed. Open the preview from the tray to start it again.", ToolTipIcon.Info);
+        }
+
+        private void StopLiveWallpaper()
+        {
+            var surface = liveSurface;
+            var placement = liveAttachment;
+            if (surface == null && placement == null) return;
+            liveWatch.Stop();
+            liveSurface = null;
+            liveAttachment = null;
+            ++visibilityGeneration;
+            try
+            {
+                if (surface != null && !surface.IsDisposed) surface.Hide();
+                if (!web.IsDisposed && surface != null && web.Parent == surface)
+                {
+                    surface.Controls.Remove(web);
+                    if (!IsDisposed) Controls.Add(web);
+                    web.Dock = DockStyle.Fill;
+                    web.Enabled = true;
+                    web.Visible = Visible;
+                    if (!exitRequested) RestoreLiveScenic();
+                }
+            }
+            finally
+            {
+                if (placement != null) placement.Dispose();
+                if (surface != null) surface.Dispose();
+            }
+        }
+
+        private async void RestoreLiveScenic()
+        {
+            if (IsDisposed || web.IsDisposed || web.CoreWebView2 == null) return;
+            try
+            {
+                await web.CoreWebView2.ExecuteScriptAsync("window.VoyagerDesktopLive=false;document.body.classList.remove('scenic-capture');" +
+                    "if(window.VoyagerUI)window.VoyagerUI.setScenic(" + (livePreviousScenic ? "true" : "false") + ")");
+            }
+            catch (InvalidOperationException) { }
+            catch (COMException) { }
         }
 
         private static string WallpaperDir
@@ -192,7 +330,7 @@ namespace SignalVoyager.Native
 
         private async Task SetStaticWallpaperAsync()
         {
-            if (!pageReady || wallpaperBusy || tray == null || IsDisposed) return;
+            if (!pageReady || wallpaperBusy || tray == null || IsDisposed || liveAttachment != null) return;
             wallpaperBusy = true;
             bool? previousScenic = null;
             IDesktopWallpaper desktop = null;
@@ -282,7 +420,7 @@ namespace SignalVoyager.Native
 
         private void RestoreWallpaper()
         {
-            if (tray == null || wallpaperBusy || !File.Exists(WallpaperStatePath)) return;
+            if (tray == null || wallpaperBusy || liveAttachment != null || !File.Exists(WallpaperStatePath)) return;
             IDesktopWallpaper desktop = null;
             wallpaperBusy = true;
             try
@@ -463,9 +601,17 @@ namespace SignalVoyager.Native
                     try
                     {
                         var command = message.TryGetWebMessageAsString();
+                        if (String.Equals(message.Source, Home, StringComparison.Ordinal))
+                        {
+                            if (command == "signal-voyager:system-audio-off" && outputMonitor != null) SetSystemOutput(false);
+                            if (smokeReport == null && Visible && command == "signal-voyager:system-audio-on")
+                                SetSystemOutput(true);
+                        }
                         if (command == "signal-voyager:fullscreen" || (command == "signal-voyager:exit-fullscreen" && fullscreen)) ToggleFullscreen();
                         if (smokeReport == null && Visible && command == "signal-voyager:desktop-wallpaper" &&
                             String.Equals(message.Source, Home, StringComparison.Ordinal)) await SetStaticWallpaperAsync();
+                        if (smokeReport == null && Visible && command == "signal-voyager:live-wallpaper" &&
+                            String.Equals(message.Source, Home, StringComparison.Ordinal)) await StartLiveWallpaperAsync(true);
                     }
                     catch (ArgumentException) { }
                 };
@@ -540,6 +686,7 @@ namespace SignalVoyager.Native
 
         private void ToggleFullscreen()
         {
+            if (liveAttachment != null) return;
             if (!fullscreen)
             {
                 previousBorder = FormBorderStyle;
@@ -576,6 +723,9 @@ namespace SignalVoyager.Native
         {
             if (disposing)
             {
+                StopLiveWallpaper();
+                if (outputMonitor != null) SetSystemOutput(false);
+                liveWatch.Dispose();
                 watchdog.Dispose();
                 if (tray != null) { tray.Visible = false; tray.Dispose(); }
                 if (trayMenu != null) trayMenu.Dispose();

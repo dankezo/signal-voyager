@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.1.2 - Prism Cathedral
+
+- Replace the opening with a procedural kaleidoscope of faceted shards and mirrored layers.
+- Add opt-in Windows system output analysis via WASAPI, without recording, microphone access, or upload.
+- Add a session-only live desktop mode beneath Explorer icons and tray controls to stop and restore the preview.
+
 ## 0.1.1 — Signal Foundry
 
 - Replace planetary routes with six abstract worlds. Signal Foundry is the default, with repeating drive rings, deep rails, and a kick-driven wave that runs down the chamber.

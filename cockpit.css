@@ -80,3 +80,6 @@ button,input,textarea,select{font:inherit}button{cursor:pointer}button:disabled{
 .layout-editing .floating-widget.widget-bottom .floating-body{padding-bottom:7px}
 .layout-editing .floating-widget.widget-bottom .floating-head{padding-right:29px}
 .layout-editing .floating-widget.widget-bottom.widget-right .floating-head{padding-left:27px;padding-right:7px}
+
+#system-output[aria-pressed=true]{color:var(--accent);border-color:var(--accent);background:#132f33}
+@media(max-width:450px){.transport{flex-wrap:wrap}.transport #system-output{order:2;flex-basis:100%}}
