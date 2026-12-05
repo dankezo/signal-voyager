@@ -40,3 +40,7 @@ jobs:
         run: node --test tests/unit.cjs tests/audio.cjs
       - name: Verify offline bundle
         run: python tests/package.py Signal-Voyager-test.zip
+      - name: Compile Windows host
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: ./native/build-windows.ps1 -OutputDir (Join-Path $env:RUNNER_TEMP 'signal-voyager-ci') -Package
