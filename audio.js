@@ -17,6 +17,10 @@ function setup(){
  var g=c.createGain();g.gain.value=.78;g.connect(a);a.connect(c.destination);state.gains=g;state.analyser=a;
  state.frequencies=new Float32Array(a.frequencyBinCount);
  var resolution=c.sampleRate/a.fftSize;
+ state.detailSpans=[[45,165],[360,2150],[2850,11200]].map(function([lo,hi]){
+  return [Math.max(1,Math.ceil(lo/resolution)),Math.min(a.frequencyBinCount,Math.floor(hi/resolution)+1)];
+ });
+ state.detailBands=new Float32Array(3);
  state.spans=Array.from({length:bins.length},function(_,i){
   var lo=Math.max(1,Math.min(a.frequencyBinCount-1,Math.floor(26*Math.pow(260,i/bins.length)/resolution)));
   var hi=Math.max(lo+1,Math.min(a.frequencyBinCount,Math.ceil(26*Math.pow(260,(i+1)/bins.length)/resolution)));
@@ -78,6 +82,7 @@ function attachOutput(){
   if(e.status==='active'&&Array.isArray(e.bands)&&e.bands.length===64){
    for(var i=0;i<64;i++)desktop.bands[i]=unit(e.bands[i]);
    desktop.rms=unit(e.rms);desktop.kick=unit(e.kickLevel);desktop.at=performance.now();
+   desktop.detailBands=Array.isArray(e.detailBands)&&e.detailBands.length===3 ? e.detailBands.map(unit) : null;
    const t=e.tone;
    desktop.tone=t&&Array.isArray(t.chroma)&&t.chroma.length===12&&Number.isFinite(t.pitch)?
     {pitch:t.pitch,confidence:unit(t.confidence),chroma:t.chroma.map(unit)}:null;
@@ -150,7 +155,7 @@ async function toggle(){
 function sample(){
  bins.fill(0);
  if(state.mode==='desktop'&&desktop.status==='active'&&performance.now()-desktop.at<500){
-  bins.set(desktop.bands);return {bins:bins,available:desktop.rms>.0002,kind:'desktop',title:state.title,rms:desktop.rms,kickLevel:desktop.kick,tone:desktop.tone};
+  bins.set(desktop.bands);return {bins:bins,available:desktop.rms>.0002,kind:'desktop',title:state.title,rms:desktop.rms,kickLevel:desktop.kick,tone:desktop.tone,detailBands:desktop.detailBands};
  }
  if(state.mode==='system'&&state.system&&performance.now()-state.systemAt<750){
    for(var i=0;i<bins.length;i++)bins[i]=state.system[i];
@@ -166,6 +171,12 @@ function sample(){
    // readings, quiet material gets usable headroom, and a loud attack still rises.
    bins[m]=Math.pow(unit((peak+82)/74),1.28);
   }
+  for(var i=0;i<3;i++){
+   var sum=0,span=state.detailSpans[i];
+   for(var j=span[0];j<span[1];j++)if(a[j]>-96)sum+=Math.pow(10,a[j]/10);
+   // A sum across physical frequency bins, independent of display spectrum.
+   state.detailBands[i]=unit(1.65*Math.sqrt(sum));
+  }
   var now=performance.now();
   if(window.VoyagerHarmonics&&(now-state.pitchAt>85)){
    state.pitchAnalyser.getFloatFrequencyData(state.pitchDb);
@@ -175,7 +186,7 @@ function sample(){
   state.waveAnalyser.getFloatTimeDomainData(state.fullWave);
   state.kickAnalyser.getFloatTimeDomainData(state.kickWave);
   return {bins:bins,available:true,title:state.title,kind:state.mode,
-   rms:rms(state.fullWave),kickLevel:rms(state.kickWave),tone:state.tone};
+   rms:rms(state.fullWave),kickLevel:rms(state.kickWave),tone:state.tone,detailBands:state.detailBands};
  }
  return {bins:bins,available:false,title:state.title,kind:state.mode};
 }

@@ -75,6 +75,111 @@
       return this;
     }
   }
+  // Counterpoint uses measured frequency windows and running local floors,
+  // not a grid. Short attacks, sustained notes and high air get separate clocks.
+  class Counterpoint{
+    constructor(){
+      this.t=0;this.initialized=false;this.bass=0;this.mid=0;this.high=0;this.note=0;
+      this.phase=[0,0,0,0];this.pitch=null;this.reference=null;this.pending=null;this.held=0;this.pitchHold=0;
+      this.bands=[.006,.006,.006];this.fast=[0,0,0];this.last=[-10,-10];this.shots=[null,null,null];
+      this.counts=[0,0,0];this.noteContour=0;this.ranges=[.008,.004,.0025];
+    }
+    update(dt,source,rhythm){
+      if(!dt)return this;
+      this.t+=dt;
+      const ok=!!source?.available;
+      let bands=source?.detailBands;
+      const broad=bands?.length!==3;
+      if(broad){
+        const bins=source?.bins||[];
+        const energy=(lo,hi)=>{let s=0,i=Math.floor(lo*bins.length),n=Math.floor(hi*bins.length);for(let j=i;j<n;j++)s+=clamp(bins[j])**2;return .14*Math.sqrt(s/Math.max(1,n-i));};
+        bands=[energy(.07,.29),energy(.48,.80),energy(.85,1)];
+      }
+      bands=ok?bands:[0,0,0];
+      const specs=[[.045,.34,.03,.16],[.022,.28,.024,.20]];
+      for(let i=0;i<3;i++){
+        const x=clamp(bands[i]);
+        this.bands[i]=smooth(this.bands[i],x,dt,x>this.bands[i]?1.25:.52);
+        const prev=this.fast[i];this.fast[i]=smooth(prev,x,dt,x>prev?.043:.115);
+        if(i&&ok&&this.initialized){
+          const d=this.fast[i]-prev, delta=this.fast[i]-this.bands[i], k=i-1;
+          const other=this.fast[i===1?2:1], specificity=x/Math.max(.006,other+x);
+          const threshold=Math.max(this.ranges[i],.29*this.bands[i]);
+          const bleed=i===1&&rhythm?.kick>.58&&x<this.fast[0]*.16;
+          if(!bleed && specificity>.30 && delta>threshold && d>Math.max(.00075,threshold*.085) && this.t-this.last[k]>specs[k][3]){
+            this.last[k]=this.t;this.counts[k]++;
+            this.shots[k]={at:this.t,weight:clamp(.31+delta/(.013+this.bands[i]*2.2),.31,.95)};
+          }
+        }
+      }
+      this.initialized=ok;
+      const pitch=source?.tone;
+      const hasPitch=ok&&pitch?.confidence>.34&&Number.isFinite(pitch.pitch);
+      this.pitchHold=hasPitch?this.pitchHold+dt:Math.max(0,this.pitchHold-dt*4);
+      if(hasPitch&&this.pitchHold>.04){
+        const p=clamp(pitch.pitch,35,97);
+        this.pitch=this.pitch===null?p:smooth(this.pitch,p,dt,.104);
+        if(this.reference===null)this.reference=this.pitch;
+        const step=this.pitch-this.reference;
+        if(Math.abs(step)>1.52){
+          if(this.pending===null||Math.abs(this.pitch-this.pending)>1.15){this.pending=this.pitch;this.held=0;}
+          else if((this.held+=dt)>.09){
+            this.reference=this.pitch;this.noteContour=clamp(step/8,-1,1);
+            this.shots[2]={at:this.t,weight:clamp(.33+Math.abs(step)*.066,.33,.87)};
+            this.counts[2]++;this.pending=null;this.held=0;
+          }
+        }else{this.pending=null;this.held=0;}
+      }else{this.pending=null;this.held=0;if(this.pitchHold===0){this.pitch=this.reference=null;}}
+      const pump=(i,attack,hold,rel)=>this.shots[i]?this.shots[i].weight*envelope(this.t-this.shots[i].at,0,attack,hold,rel):0;
+      this.bass=smooth(this.bass,clamp(this.bands[0]*7.1),dt,.55);
+      this.mid=smooth(this.mid,pump(0,.055,.028,.36),dt,.057);
+      this.high=smooth(this.high,pump(1,.028,.022,.26),dt,.035);
+      this.note=smooth(this.note,pump(2,.14,.10,.60),dt,.10);
+      const tau=2*Math.PI;
+      this.phase[0]=(this.phase[0]+dt*(.33+.69*this.bass))%tau;
+      this.phase[1]=(this.phase[1]+dt*(.28+1.55*this.mid+1.13*this.note))%tau;
+      this.phase[2]=(this.phase[2]+dt*(.43+2.73*this.high))%tau;
+      this.noteContour*=Math.exp(-dt*1.45);
+      this.phase[3]=smooth(this.phase[3],this.noteContour,dt,.20);
+      return this;
+    }
+  }
+  // Continuous arrangement with no beat counter and no fixed scene time.
+  class PhraseDesign{
+    constructor(){
+      this.motion=[.72,.21,.18,.53];this.trip=this.motion.slice();
+      this.density=0;this.memory=.052;this.lastEnergy=0;this.change=0;
+      this.flow=0;this.silence=0;this.reg=.38;this.prior=[0,0,0];
+    }
+    update(dt,source,cp,field){
+      if(!dt)return this;
+      const ok=!!source?.available,e=source?.detailBands?.length===3?source.detailBands:cp.bands;
+      const lo=ok?clamp(e[0]):0,mid=ok?clamp(e[1]):0,hi=ok?clamp(e[2]):0;
+      const level=clamp(Math.hypot(lo,mid,hi)*4.9), total=lo+mid+hi;
+      const relative=clamp(level/Math.max(.115,this.memory*1.38));
+      this.memory=smooth(this.memory,level,dt,13.5);
+      const bright=total>.003?clamp((hi*1.3+mid*.53)/total):.24;
+      const attacks=cp.counts.reduce((n,v,i)=>n+Math.max(0,v-this.prior[i])*[1,.85,.55][i],0);
+      for(let i=0;i<3;i++)this.prior[i]=cp.counts[i];
+      this.density=this.density*Math.exp(-dt/.94)+attacks;
+      const flux=clamp(this.density/3);
+      this.flow=smooth(this.flow,clamp(.52*flux+.32*relative+.15*Math.abs(cp.phase[3])),dt,.69);
+      this.change=smooth(this.change,clamp(Math.abs(level-this.lastEnergy)/Math.max(.012,dt*2.7)),dt,.92);
+      this.lastEnergy=level;
+      this.silence=smooth(this.silence,1-clamp(level*4.8),dt,.85);
+      this.reg=smooth(this.reg,field.detected?clamp((field.note-50)/34):.38,dt,1.8);
+      const tension=clamp((.46*relative+.29*bright+.33*flux+.12*this.change)*(1-.75*this.silence));
+      const open=clamp(.83-tension*.64+.14*this.silence-.10*this.change);
+      const momentum=clamp(.14+.70*this.flow+.10*(relative-.5)-.19*this.silence);
+      const warmth=clamp(.81-.53*bright-.28*this.reg+.11*clamp(lo/Math.max(.028,total)));
+      const target=[open,tension,momentum,warmth];
+      for(let i=0;i<4;i++){
+        this.trip[i]=smooth(this.trip[i],target[i],dt,[1.10,.63,.79,1.25][i]);
+        this.motion[i]=smooth(this.motion[i],this.trip[i],dt,[.53,.45,.65,.82][i]);
+      }
+      return this;
+    }
+  }
   class Flight {
     constructor(seed){
       this.t=0;this.distance=0;this.phase=0;this.warp=1.26;this.pulse=0;this.downbeat=-99;this.strike=0;this.arc=.0;
@@ -83,7 +188,7 @@
       this.beats=0;this.lastBeat=-99;this.periods=[];this.bpm=0;
       this.age=0;this.lastCue=0;this.lastCueBeat=0;this.section=0;this.sectionSlow=0;this.kick=0;this.kickFast=0;this.kickSlow=0;this.kickNoise=.018;this.kickPrior=null;
       this.field=new HarmonicField(seed);this.available=false;
-      this.gesture=new Choreography();this.toneRegister=58;this.kind='idle';this.history=[];this.onset=false;this.layers=new MotionLanes();
+      this.counterpoint=new Counterpoint();this.arrangement=new PhraseDesign();this.gesture=new Choreography();this.toneRegister=58;this.kind='idle';this.history=[];this.onset=false;this.layers=new MotionLanes();
     }
     update(dt,source={},settings={}){
       dt=clamp(dt,0,.085);this.t+=dt;this.age+=dt;
@@ -161,7 +266,9 @@
       this.pulse*=Math.exp(-dt*4.6);
       this.kick*=Math.exp(-dt*7.6);
       this.layers.update(dt,source,this.kick);
+      this.counterpoint.update(dt,source,this.layers);
       this.field.update(dt,source,this.layers,settings);
+      this.arrangement.update(dt,source,this.counterpoint,this.field);
       this.gesture.update(dt,{onset:this.onset,field:this.field,period:median(this.periods),strength:Math.min(1,this.kick+.14*this.energy)},settings);
       this.toneRegister=smooth(this.toneRegister,this.field.note,dt,.95);
       const reduced=!!settings.reduced, inspect=!!settings.inspect;
@@ -213,6 +320,6 @@
         yaw:(-.022+side*.10)*(1-blend),roll:(side*.053+Math.sin(travel*.060)*.008*motion)*(1-blend)};
     }
   }
-  const api={Flight,Choreography,MotionLanes,ChaseCamera,clamp,smooth,spring};
+  const api={Flight,Counterpoint,PhraseDesign,Choreography,MotionLanes,ChaseCamera,clamp,smooth,spring};
   if(typeof module!=='undefined')module.exports=api;if(root)root.VoyagerFlight=api;
 })(typeof window!=='undefined'?window:null);

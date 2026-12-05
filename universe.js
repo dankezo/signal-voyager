@@ -12,6 +12,9 @@ uniform float seconds,distance,kick,beatAge,motionBass,motionMid,motionSpark,tre
 uniform vec4 oldA,newA,oldB,newB;
 uniform vec4 topologyOld,topologyNew;
 uniform float localBeat;
+uniform vec4 secondaryMotion; // bass body, mid glint, high shards, note articulation
+uniform vec4 secondaryPhase; // bass, mid, high radians; signed melodic contour
+uniform vec4 phraseDesign;
 uniform vec4 gesture; // bloom, fold, spin radians, signed zoom
 uniform float diagonal,splitPhase;
 uniform int tier;
@@ -84,10 +87,14 @@ vec3 blackglassSky(vec2 p,float z,float angle,float bloomGesture){
  vec2 q=rot(-.52)*p;
  float drift=z*.006+seconds*.041;
  float curl=.13*sin(q.x*3.1+drift)+.05*sin(q.x*8.2-drift*.8);
- float upper=q.y-.39-curl;
- float lower=(rot(.31)*p).y+.49+.11*sin(q.x*3.4+drift*.8)-.06*cos(q.x*8.4+drift*.6);
- float cyan=lineAt(upper,8.)*(.23+.77*smoothstep(-.56,1.45,q.x));
- float pink=lineAt(lower,7.)*(.22+.78*smoothstep(.0,1.45,-q.x));
+ float body=clamp(secondaryMotion.x,0.,1.);
+ // A low sustained note stretches the curtain locally instead of moving the lens.
+ float wave=sin(secondaryPhase.x-q.x*2.2+drift*.3);
+ float waveFar=cos(secondaryPhase.x+q.x*1.68-drift*.4);
+ float upper=q.y-(.32+.17*phraseDesign.x)-curl-.115*body*wave;
+ float lower=(rot(.31)*p).y+(.42+.16*phraseDesign.x)+.11*sin(q.x*3.4+drift*.8)-.06*cos(q.x*8.4+drift*.6)+.092*body*waveFar;
+ float cyan=lineAt(upper,8.-2.0*body)*(.23+.77*smoothstep(-.56,1.45,q.x));
+ float pink=lineAt(lower,7.-1.4*body)*(.22+.78*smoothstep(.0,1.45,-q.x));
  float weave=.60+.40*cos(q.x*11.4+upper*45.+drift*1.8);
  float strands=lineAt(upper+.12*sin(q.x*1.7+drift*.53),29.)*(.32+.68*weave*weave);
  float violet=lineAt(lower-.085*cos(q.x*4.2+drift),28.)*(.48+.52*cos(q.x*15.1-lower*18.)*cos(q.x*15.1-lower*18.));
@@ -95,14 +102,20 @@ vec3 blackglassSky(vec2 p,float z,float angle,float bloomGesture){
  float vanishing=exp2(-radius*5.4);
  float curtain=.5+.5*sin(4.*angle+drift*.9+radius*11.);
  vec3 c=vec3(.000055,.000072,.00022);
- c+=vec3(.002,.113,.18)*(cyan*.23+strands*.094)*(1.+bloomGesture*.39);
- c+=vec3(.12,.004,.175)*(pink*.18+violet*.079);
+ c+=vec3(.002,.113,.18)*(cyan*.23+strands*.094)*(1.+bloomGesture*.39+.18*body*(.55+.45*wave));
+ c+=mix(vec3(.085,.007,.192),vec3(.185,.043,.068),smoothstep(.31,.80,phraseDesign.w+.11*q.x))*(pink*.18+violet*.079)*(1.+.16*body*(.55+.45*waveFar));
  c+=vec3(.007,.026,.093)*vanishing*(.17+.14*curtain);
- vec2 dust=(rot(.17)*p)*vec2(47.,34.)+vec2(0.,.10*z);
+ // Two quiet currents with different motion in depth; neither comes from the beat.
+ vec2 dust=(rot(.17)*p)*vec2(47.,34.)+vec2(.35*sin(seconds*.17)+seconds*.21,.10*z-seconds*.39);
  vec2 id=floor(dust),fr=fract(dust)-.5;
  float seed=hash(vec3(id,4.1));
  float grain=(1.-smoothstep(.004,.09,length(fr+vec2(.12,.13)*sin(seed*16.))))*step(.957,seed);
  c+=grain*mix(vec3(.009,.060,.10),vec3(.10,.009,.06),step(.4,fract(seed*75.)))*(.25+.75*max(pink,cyan));
+ vec2 farDust=rot(-.34)*p*vec2(67.,50.)+vec2(-.085*seconds,.033*z+.11*seconds);
+ float mote=hash(vec3(floor(farDust),9.17));
+ vec2 crumb=fract(farDust)-vec2(.50,.50)+.25*vec2(sin(mote*99.),cos(mote*63.));
+ float speck=step(.953,mote)*(1.-smoothstep(.001,.13,dot(crumb,crumb)*2.4));
+ c+=vec3(.0006,.005,.009)*speck*(.35+.65*cyan);
  return c;
 }
 void main(){
@@ -114,11 +127,15 @@ void main(){
  float angle=atan(ray.y,ray.x);
  float z=mod(distance,16384.);
  float cell=floor(z/9.25);
+ vec4 phrase=clamp(phraseDesign,0.,1.);
  vec3 sky=blackglassSky(p,z,angle,radiant);
  vec3 glass=vec3(0.);float trans=1.;
  float diagLine=dot(p,vec2(.50,-.80));
  float diagonalFront=mix(-.85,.91,splitPhase);
  float splitStrength=diagonal*lineAt(diagLine-diagonalFront,4.8);
+ float hi=smoothstep(.03,.68,secondaryMotion.z);
+ float midGlint=smoothstep(.015,.79,secondaryMotion.y);
+ float note=smoothstep(.018,.74,secondaryMotion.w);
  // Nine analytic slices on low tier; individual surfaces have two faces and a visible sidewall.
  for(int j=0;j<10;j++){
    if(tier==0&&j>=9)break;
@@ -133,7 +150,9 @@ void main(){
    vec4 A=mix(oldA,newA,t), B=mix(oldB,newB,t);
    vec4 T=clamp(mix(topologyOld,topologyNew,t),0.,1.);
    float splitWave=splitStrength*lineAt(depth-(1.-splitPhase)*.88,4.8);
-   float twist=i*.109+(hz-.5)*.66+.34*(A.x-.5)+gesture.z*(.87-.56*depth);
+   float convoy=sin(i*.48-seconds*.94);
+   float driftAlign=mix((hz-.5)*.66,.28*convoy,phrase.z);
+   float twist=i*.109+driftAlign+.34*(A.x-.5)+gesture.z*(.87-.56*depth)+(.78*phrase.x-.39)*(1.-exp2(-r*.105));
    float steps=hz<.26?4.:(hz<.76?5.:7.);
    float w=2.*PI/steps;
    float idx=floor((angle-twist)/w+.5);
@@ -146,7 +165,8 @@ void main(){
    float tile=hash(vec3(i,sector,2.7+variation));
    float orient=mix(-.67,.68,tile)+radiant*.34*flank;
    v.y+=.14*sin(v.x*1.42+hz*4.)+.17*bend*cos(v.x*1.63+hz*5.)+splitWave*flank*.48;
-   vec2 center=vec2(1.18+.79*tile+.29*A.z+(.43+.67*(1.-depth))*radiant-.32*bend,.50+.25*sin(hz*9.+sector)+.18*A.y+.25*radiant);
+   float aperture=(phrase.x-.50)*1.26;
+   vec2 center=vec2(1.18+.79*tile+.29*A.z+(.43+.67*(1.-depth))*radiant-.32*bend+aperture+.19*phrase.z*convoy,.50+.25*sin(hz*9.+sector)+.18*A.y+.25*radiant+.28*aperture);
    vec2 g=rot(orient+.28*(B.x-.5))* (v-center);
    float drift=.10+.115*B.z;
    vec2 sideshift=vec2(-drift,.10+tile*.10)*mix(.64,1.,1.-depth);
@@ -158,9 +178,9 @@ void main(){
    int family=int(mod(floor(familyPhase),4.));
    int nextFamily=(family+1)%4;
    float joinFamily=smoothstep(.33,.73,familyR);
-   vec3 tuning=vec3(.29*hz+.71*T.y,.37*tile+.63*T.z,.26*identity+.74*T.w);
+   vec3 tuning=vec3(.29*hz+.71*T.y,clamp(.37*tile+.63*T.z+.67*(phrase.y-.5),0.,1.),.26*identity+.74*T.w);
    // Hollow structures get room for inner chambers rather than stay slit-like.
-   vec2 size=lng*vec2(1.0+.19*(T.w-.5),1.42+.89*T.y);
+   vec2 size=lng*vec2(1.0+.19*(T.w-.5)+.32*(phrase.x-.5),(1.42+.89*T.y)*(1.12-.30*phrase.x+.09*phrase.y));
    vec2 normalizedG=g/size;
    vec2 rearG=(g-sideshift)/size;
    float front=-.48,back=-.48;
@@ -185,10 +205,25 @@ void main(){
    float chipForm=glassPoly(chipQ,vec2(.23+.14*bit,.065+.12*hz),.76)*.43;
    float capsule=(.105+.063*hz-length(chipQ*vec2(.75,1.30)))*1.6;
    float small=mix(chipForm,capsule,T.w);
-   if(bit<.31||v.x<.64||v.x>4.85||v.y>2.05)small=-.52;
+   float interstice=.61-.51*phrase.y;
+   small-=.36*(1.-smoothstep(interstice-.15,interstice+.13,bit));
+   small-=(.15+.20*phrase.x)*(1.-smoothstep(.61,1.48+.65*phrase.x,v.x));
+   if(v.x<.64||v.x>4.85||v.y>2.05)small=-.52;
    vec2 spar=fract(shardUV*2.77+tile)-.5;
    float pin=(.12-abs(spar.x)*1.43-abs(spar.y)*.84)*1.7;
-   if(bit<.56||v.x<.85||v.x>5.55||v.y>2.0)pin=-.52;
+   pin-=.19*(1.-smoothstep(interstice+.07,interstice+.31,bit));
+   if(v.x<.85||v.x>5.55||v.y>2.0)pin=-.52;
+   // Highs emit on isolated shard paths independent of geometry and depth occlusion.
+   // At both ends they reach zero brightness before the advective path wraps.
+   if(hi>.001&&bit>.71&&v.x>.73&&v.x<5.1&&v.y<2.04){
+     float age=fract(secondaryPhase.z/(2.*PI)+bit*.913+hz*.616+sector*.114);
+     float wake=smoothstep(.012,.20,age)*(1.-smoothstep(.44,.94,age));
+     vec2 moving=chipQ-vec2((age-.51)*.44,(age-.24)*(.19+.19*bit));
+     float dist=max(abs(moving.x)*.44+abs(moving.y),abs(moving.x)*.67);
+     float glimmer=(1.-smoothstep(.021+.035*(1.-age),.084+.042*(1.-age),dist));
+     vec3 dustInk=mix(vec3(.025,.44,.68),vec3(.83,.25,.032),step(.865,bit));
+     glass+=trans*dustInk*(hi*wake*glimmer*.32*seamFade*smoothstep(2.,9.,d)*(1.-.68*depth));
+   }
    float form=max(lip,max(small,pin));
    if(form<-.040)continue;
    float aa=.017+.025*depth;
@@ -210,15 +245,33 @@ void main(){
    float warmEdge=step(.86,hash(vec3(i,sector,3.16)));
    vec3 body=blackglassInk(deck,.24+.49*facetID);
    vec3 glintInk=blackglassInk(mix(deck,2.,warmEdge),.84);
-   float material=.34+.29*crystal*facetID+.09*crystal*riser;
+   float warmth=smoothstep(.49,.82,phrase.w+.17*sin(angle-.56)+.27*(depth-.50)+.16*(identity-.5));
+   body=mix(body,blackglassInk(2.,.17+.47*facetID),warmth*.63);
+   glintInk=mix(glintInk,vec3(.96,.53,.125),warmth*.42);
+   float material=.29+.11*phrase.y+.29*crystal*facetID+.09*crystal*riser;
    vec3 c=body*mix(.13+.22*backRim,material,face);
    c+=glintInk*(edge*(.55+.22*radiant)+seam*face*.155+etch*face*.10+polish*face*.15);
    float conduit=step(.85,fract(identity*34.+sector*.37))*(1.-crystal*.58);
    c+=glintInk*localBeat*(.17*conduit*etch*max(0.,front)+.065*conduit*edge);
    if(small>lip)c=blackglassInk(inkDeck(bit+.24,tile),.56+.29*bit)*(.28+.36*lineAt(small,35.));
    if(pin>max(lip,small))c=blackglassInk(deck,.90)*(.32+.20*radiant+.72*localBeat*step(.79,bit));
+   // Mid bands make one broad specular afterglow travel along a face, not across the camera.
+   if(midGlint>.001&&face>.02){
+     float wave=.5+.5*cos(normalizedG.y*5.8-normalizedG.x*3.7-secondaryPhase.y+hz*4.1-depth*3.8);
+     float wash=smoothstep(.74,1.,wave)*(polish*.64+.36);
+     c+=glintInk*face*midGlint*wash*(.045+.23*edge+.10*etch);
+   }
+   // Tonal articulation follows etched contours and holds direction until pitch turns.
+   if(note>.001){
+     float sweep=normalizedG.x*(4.9+.82*secondaryPhase.w)+normalizedG.y*(2.2+1.19*secondaryPhase.w);
+     float head=.50+.50*cos(sweep-secondaryPhase.y+identity*5.1-depth*2.9);
+     float echo=.50+.50*cos(sweep-secondaryPhase.y+identity*5.1-depth*2.9+.42);
+     float current=smoothstep(.88,1.,head)+.30*smoothstep(.79,1.,echo);
+     float trace=max(edge*.81,face*max(seam,etch)*.76);
+     c+=mix(glintInk,vec3(.34,.76,.89),.32)*current*trace*note*.41;
+   }
    c+=mix(glintInk,accent,.13)*splitWave*(.10+.20*edge);
-   float alpha=opacity*(.47+.29*(1.-depth));
+   float alpha=opacity*(.43+.10*phrase.y+.29*(1.-depth));
    glass+=trans*c*alpha*(.70+.30*(1.-depth));
    trans*=1.-alpha*.87;
  }

@@ -223,6 +223,10 @@ void main(){
         gl.uniform4fv(sky.u[k],x);
       if(sky.u.topologyOld!=null)gl.uniform4fv(sky.u.topologyOld,hf.topologyOld);
       if(sky.u.topologyNew!=null)gl.uniform4fv(sky.u.topologyNew,hf.topologyNew);
+      const c=f.counterpoint,q=settings.reduced?.34:1;
+      if(sky.u.secondaryMotion!=null)gl.uniform4f(sky.u.secondaryMotion,c.bass*q,c.mid*q,c.high*q,c.note*q);
+      if(sky.u.secondaryPhase!=null)gl.uniform4fv(sky.u.secondaryPhase,c.phase);
+      if(sky.u.phraseDesign!=null)gl.uniform4fv(sky.u.phraseDesign,f.arrangement.motion);
       if(sky.u.gesture!=null)gl.uniform4f(sky.u.gesture,g.bloom,g.fold,g.spin,g.zoom);
       gl.uniform1i(sky.u.tier,opts.tier);
       gl.uniform3fv(sky.u.accent,opts.accent);
@@ -345,7 +349,7 @@ void main(){
           bins:audio.bins,bpm:f.bpm,title:audio.title||'',source:audio.kind||'',available:audio.available,
           quality:settings.quality,drawScale:scale,paused,inspect,ready:true});
       }
-      window.Voyager={rendered:true,rendererHealthy:true,gpuRecovery:losses,motion:{kick:f.layers.kick,bass:f.layers.bass,mid:f.layers.mid,treble:f.layers.treble,spark:f.layers.spark},triangles:m.triangles,parts:m.chunks,gesture:[f.gesture.bloom,f.gesture.fold,f.gesture.spin,f.gesture.zoom,f.gesture.diagonal],localBeat:f.gesture.localBeat,form:f.field.topologyNew.slice(),accents:f.gesture.accentCount,morph:f.field.progress,reconfigurations:f.field.changes,tone:f.field.detected,pitch:f.field.note,
+      window.Voyager={rendered:true,rendererHealthy:true,gpuRecovery:losses,motion:{kick:f.layers.kick,bass:f.layers.bass,mid:f.layers.mid,treble:f.layers.treble,spark:f.layers.spark},triangles:m.triangles,parts:m.chunks,gesture:[f.gesture.bloom,f.gesture.fold,f.gesture.spin,f.gesture.zoom,f.gesture.diagonal],localBeat:f.gesture.localBeat,secondary:[f.counterpoint.bass,f.counterpoint.mid,f.counterpoint.high,f.counterpoint.note],details:f.counterpoint.counts.slice(),arrangement:f.arrangement.motion.slice(),form:f.field.topologyNew.slice(),accents:f.gesture.accentCount,morph:f.field.progress,reconfigurations:f.field.changes,tone:f.field.detected,pitch:f.field.note,
         seconds:f.t,distance:f.distance,beats:f.beats,drive:f.warp,thrust,scale,sceneResolution:[sw,sh],canvasResolution:[w,h],
         camera:eye,shipPosition:lastShipPos,inspect};
     }

@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.1.6 - Counterpoint
+
+- Analyze low body, mid presence, high air, and pitch articulation independently from beat.
+- Add moving facet glints, note ribbons, auroral breath, high-frequency embers, and quiet depth currents.
+- Read instrumental density and brightness over a longer window to reshape spacing, connection density, warmth and depth coupling without swapping maps.
+
 ## 0.1.5 - Living Grammar
 
 - Beat is confined to the engine and local emissive details; structural gestures no longer follow a kick counter.

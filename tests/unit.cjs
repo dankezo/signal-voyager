@@ -141,3 +141,55 @@ test('Hold evidence ignores short wrong pitches and session seeds generate diver
  const variants=Array.from({length:256},(_,i)=>grammar(i,s(59).tone.chroma,59).v.map(x=>x.toFixed(3)).join(','));
  assert.equal(new Set(variants).size,256);
 });
+test('Offbeat high and mid attacks drive their own motion without a perceived kick',()=>{
+ const {Flight}=require('../flight.js');
+ const f=new Flight();
+ let peak=[0,0,0,0], bassOnly=[0,0];
+ const note=(n)=>({pitch:n,confidence:.89,chroma:Array.from({length:12},(_,i)=>i===n%12?1:0)});
+ for(let i=0;i<900;i++){
+   const t=i/120;
+   // Different unsynchronized subdivisions; deliberately nothing around the kick lane.
+   const mid=t<2.2?0:.13*Math.exp(-30*((t+.17)%.67));
+   const high=t<3.4?0:.09*Math.exp(-55*((t+.29)%.437));
+   const bass=.068;
+   const tone=t<4.5?note(60):t<5.35?note(64):note(67);
+   f.update(1/120,{available:true,kind:'counterpoint-fixture',bins:new Float32Array(64),detailBands:[bass,mid,high],tone,kickLevel:0});
+   const cp=f.counterpoint,v=[cp.bass,cp.mid,cp.high,cp.note];
+   peak=peak.map((x,j)=>Math.max(x,v[j]));
+   if(t>1&&t<2){bassOnly=[cp.mid,cp.high];assert.deepEqual(bassOnly,[0,0]);}
+ }
+ assert(f.counterpoint.counts[0]>=6&&f.counterpoint.counts[1]>=7&&f.counterpoint.counts[2]===2);
+ assert.equal(f.beats,0);
+ for(const p of peak)assert(p>.3);
+ for(let j=0;j<1320;j++)f.update(1/120,{available:false,kind:'counterpoint-fixture'});
+ assert(f.counterpoint.bass<.001&&f.counterpoint.high<.001&&f.counterpoint.mid<.001&&f.counterpoint.note<.001);
+ console.log(JSON.stringify({counterpointPeak:peak,sourceAttacks:f.counterpoint.counts,kick:f.beats,bodyOnly:bassOnly}));
+});
+test('Constant high content is not a train of false attacks',()=>{
+ const {Counterpoint}=require('../flight.js'), c=new Counterpoint();
+ for(let i=0;i<1800;i++)c.update(1/60,{available:true,detailBands:[0,0,.05]},{kick:0});
+ assert(c.counts[1]<=1);assert(c.high<.001);assert.equal(c.mid,0);
+});
+test('Equal kick and held pitch retain form while arrangement follows instrumental density',()=>{
+ const {Flight}=require('../flight.js'),a=new Flight(36),b=new Flight(36);
+ let step=0,last=a.arrangement.motion.slice();
+ const tone={pitch:58,confidence:1,chroma:Array.from({length:12},(_,i)=>i===10?.68:i===5?.32:0)};
+ for(let i=0;i<1440;i++){
+  const t=i/120,k=Math.exp(-26*(t%.5));
+  const bins=Array.from({length:64},(_,j)=>j<8?.03+.68*k:.019);
+  const light=[.028,.012,.005];
+  const dense=t<3?light:[.075,.064+.105*Math.exp(-21*((t+.12)%.327)),.051+.11*Math.exp(-32*((t+.24)%.415))];
+  const args={available:true,kind:'fixture',tone,kickLevel:k*.29,bins};
+  a.update(1/120,{...args,detailBands:dense});
+  b.update(1/120,{...args,detailBands:light});
+  step=Math.max(step,...a.arrangement.motion.map((x,j)=>Math.abs(x-last[j])));
+  last=a.arrangement.motion.slice();
+ }
+ assert.equal(a.beats,b.beats);
+ assert.equal(a.field.changes,b.field.changes);
+ assert.deepEqual(a.field.topologyNew,b.field.topologyNew);
+ const x=b.arrangement.motion,y=a.arrangement.motion;
+ assert(x[0]>y[0]+.15&&x[1]<y[1]-.20&&x[2]<y[2]-.17&&x[3]>y[3]+.07);
+ assert(step<.012);
+ console.log(JSON.stringify({matchingKickEvents:a.beats,openPassage:x,densePassage:y,maxFrameDelta:step}));
+});

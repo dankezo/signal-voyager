@@ -265,7 +265,7 @@ namespace SignalVoyager.Native
                     re[b]=re[a]-r;im[b]=im[a]-i;re[a]+=r;im[a]+=i;
                 }
             }
-            double low=0, correction=4.0/N;
+            double low=0, body=0, presence=0, air=0, correction=4.0/N;
             for(int i=1;i<N/2;i++){
                 double m=(re[i]*re[i]+im[i]*im[i])*correction*correction;
                 mags[i]=m;
@@ -273,6 +273,9 @@ namespace SignalVoyager.Native
                 // distortion from sub-34Hz / bass-independent highs is suppressed.
                 double f=(double)i*rate/N, pass=1/(1+Math.Pow(34/f,8))/(1+Math.Pow(f/145,8));
                 low+=m*pass/3.0;
+                if(f>=45 && f<=165) body+=m;
+                if(f>=360 && f<=2150) presence+=m;
+                if(f>=2850 && f<=11200) air+=m;
             }
             var json=new StringBuilder(550).Append("{\"type\":\"voyager-system\",\"status\":\"active\",\"rms\":");
             Num(json,Math.Sqrt(power/N));json.Append(",\"kickLevel\":");Num(json,Math.Sqrt(low));json.Append(",\"bands\":[");
@@ -282,6 +285,10 @@ namespace SignalVoyager.Native
                 double db=10*Math.Log10(Math.Max(1e-12,peak));
                 Num(json,Math.Pow(Math.Max(0,Math.Min(1,(db+82)/74)),1.28));
             }
+            json.Append("],\"detailBands\":[");
+            Num(json,Math.Sqrt(body/3.0));json.Append(',');
+            Num(json,Math.Sqrt(presence/3.0));json.Append(',');
+            Num(json,Math.Sqrt(air/3.0));
             return json.Append("],\"tone\":").Append(tone.Evidence()).Append('}').ToString();
         }
         private static void Num(StringBuilder dst,double x)

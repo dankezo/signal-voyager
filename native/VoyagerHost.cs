@@ -12,8 +12,8 @@ using Microsoft.Web.WebView2.WinForms;
 [assembly: System.Reflection.AssemblyTitle("Signal Voyager")]
 [assembly: System.Reflection.AssemblyDescription("Audio-reactive procedural space wallpaper")]
 [assembly: System.Reflection.AssemblyProduct("Signal Voyager")]
-[assembly: System.Reflection.AssemblyVersion("0.1.5.0")]
-[assembly: System.Reflection.AssemblyFileVersion("0.1.5.0")]
+[assembly: System.Reflection.AssemblyVersion("0.1.6.0")]
+[assembly: System.Reflection.AssemblyFileVersion("0.1.6.0")]
 
 namespace SignalVoyager.Native
 {
